@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>200 ft Round-Trip Air Voxel Attenuation Simulator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    background: #060a12;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+  }
+  .app {
+    display: flex;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+  }
+  /* Left Sidebar */
+  .sidebar {
+    width: 315px;
+    flex-shrink: 0;
+    background: #0b111e;
+    border-right: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .sidebar::-webkit-scrollbar { width: 5px; }
+  .sidebar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 8px;
+  }
+  .brand h1 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.2px;
+  }
+  .badge {
+    background: rgba(56, 189, 248, 0.14);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+  .card {
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .card-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #94a3b8;
+    margin-bottom: 7px;
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .preset-btn {
+    background: #162033;
+    color: #cbd5e1;
+    border: 1px solid #26354d;
+    border-radius: 6px;
+    padding: 6px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+  }
+  .preset-btn:hover { background: #1e2d47; border-color: #38bdf8; color: #fff; }
+  .preset-btn.active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: #38bdf8;
+    color: #38bdf8;
+  }
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .metric {
+    background: #080d18;
+    border: 1px solid #1a2538;
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .metric-label { font-size: 10px; color: #64748b; }
+  .metric-val { font-size: 13px; font-weight: 700; color: #f8fafc; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .metric-val.orange { color: #fb923c; }
+  .metric-val.cyan { color: #38bdf8; }
+  .metric-val.red { color: #f87171; }
+  .control {
+    margin-bottom: 7px;
+  }
+  .control:last-child { margin-bottom: 0; }
+  .control-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    margin-bottom: 3px;
+  }
+  .control-val {
+    color: #38bdf8;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    background: #1e293b;
+    border-radius: 2px;
+    outline: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2px solid #0f172a;
+    box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+  }
+  .btn-row {
+    display: flex;
+    gap: 6px;
+  }
+  .action-btn {
+    flex: 1;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .action-btn:hover { background: #29384e; border-color: #38bdf8; }
+
+  /* Right Main Viewport */
+  .main {
+    flex: 1;
+    min-width: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: radial-gradient(circle at 50% 42%, #0e1729 0%, #060a12 75%);
+  }
+  .viewport-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    width: 100%;
+  }
+  #simCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #simCanvas:active { cursor: grabbing; }
+
+  /* HUD Overlays */
+  .hud-legend {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(11, 17, 30, 0.84);
+    backdrop-filter: blur(8px);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 9px 12px;
+    pointer-events: none;
+    max-width: 310px;
+  }
+  .hud-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 5px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10.5px;
+    color: #cbd5e1;
+    margin-bottom: 3px;
+  }
+  .legend-item:last-child { margin-bottom: 0; }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .hud-status {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(11, 17, 30, 0.88);
+    backdrop-filter: blur(8px);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: right;
+    pointer-events: none;
+  }
+  .phase-pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 4px;
+  }
+  .phase-out { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+  .phase-ret { background: rgba(251, 146, 60, 0.18); color: #fb923c; border: 1px solid rgba(251, 146, 60, 0.45); }
+  .phase-dead { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.45); }
+  .hud-sub { font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+
+  /* Bottom Chart Panel */
+  .chart-panel {
+    height: 192px;
+    flex-shrink: 0;
+    background: #090f1c;
+    border-top: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 14px 10px 14px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+  }
+  .chart-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .chart-stats {
+    display: flex;
+    gap: 14px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    width: 100%;
+  }
+  #chartCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>200 ft Air-Voxel Simulator</h1>
+      <span class="badge">Round-Trip 3DGS</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Environment Presets</div>
+      <div class="presets">
+        <button class="preset-btn active" data-preset="dry">Dry Lab (20°C)</button>
+        <button class="preset-btn" data-preset="humid">Humid Atrium</button>
+        <button class="preset-btn" data-preset="smoke">Hot Smoke Plume</button>
+        <button class="preset-btn" data-preset="extreme">Extreme Loss (0%)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">200 ft Acoustic Link Telemetry</div>
+      <div class="telemetry-grid">
+        <div class="metric">
+          <div class="metric-label">Air Attenuation</div>
+          <div class="metric-val cyan" id="telAtten">0.54 dB/m</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">200 ft Air Loss</div>
+          <div class="metric-val orange" id="telLoss200">-33.0 dB</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Speed of Sound</div>
+          <div class="metric-val" id="telSpeed">343.2 m/s</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Echo Energy @ 0 ft</div>
+          <div class="metric-val orange" id="telReturnEnergy">12.4%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Acoustic & Medium Controls</div>
+      <div class="control">
+        <div class="control-head"><span>Carrier Frequency</span><span class="control-val" id="valFreq">21.0 kHz</span></div>
+        <input type="range" id="slFreq" min="12" max="45" step="0.5" value="21">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>Relative Humidity</span><span class="control-val" id="valHum">45%</span></div>
+        <input type="range" id="slHum" min="5" max="98" step="1" value="45">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>Ambient Temperature</span><span class="control-val" id="valTemp">20°C</span></div>
+        <input type="range" id="slTemp" min="-10" max="85" step="1" value="20">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>Smoke / Particulate Load</span><span class="control-val" id="valSmoke">10%</span></div>
+        <input type="range" id="slSmoke" min="0" max="100" step="1" value="10">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>100 ft Wall Reflectivity</span><span class="control-val" id="valRefl">85%</span></div>
+        <input type="range" id="slRefl" min="5" max="100" step="1" value="85">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>Beam Cone Angle</span><span class="control-val" id="valCone">14°</span></div>
+        <input type="range" id="slCone" min="6" max="28" step="1" value="14">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Voxel Lattice & Pulse Dynamics</div>
+      <div class="control">
+        <div class="control-head"><span>Voxel Vibration Gain</span><span class="control-val" id="valVib">1.2x</span></div>
+        <input type="range" id="slVib" min="0.2" max="3.0" step="0.1" value="1.2">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>Orange Energy Glow (τ)</span><span class="control-val" id="valTau">0.85 s</span></div>
+        <input type="range" id="slTau" min="0.15" max="2.5" step="0.05" value="0.85">
+      </div>
+      <div class="control">
+        <div class="control-head"><span>Pulse Speed (Slow-Mo)</span><span class="control-val" id="valSpeed">1.0x</span></div>
+        <input type="range" id="slSpeed" min="0.2" max="2.5" step="0.1" value="1.0">
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="action-btn" id="btnPulse">Fire New Chirp</button>
+        <button class="action-btn" id="btnResetView">Reset Camera</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="viewport-wrap">
+      <canvas id="simCanvas"></canvas>
+
+      <div class="hud-legend">
+        <div class="hud-title">3D Air-Voxel Energy State (Drag to Orbit • Scroll to Zoom)</div>
+        <div class="legend-item"><span class="dot" style="background:#38bdf8; box-shadow:0 0 6px #38bdf8;"></span>Quiescent Air Voxel (Baseline Medium)</div>
+        <div class="legend-item"><span class="dot" style="background:#ff7814; box-shadow:0 0 8px #ff7814;"></span>Energized Voxel (Absorbing Signal Energy)</div>
+        <div class="legend-item"><span class="dot" style="background:#f87171; box-shadow:0 0 8px #ef4444;"></span>Zero-Energy Extinction Point (2.0 s Marker)</div>
+      </div>
+
+      <div class="hud-status">
+        <div class="phase-pill phase-out" id="hudPhase">OUTBOUND CHIRP (0 → 100 ft)</div>
+        <div class="hud-sub" id="hudDist">Path Traveled: 0.0 ft / 200.0 ft</div>
+        <div class="hud-sub" id="hudTof">Elapsed ToF: 0.0 ms / 177.8 ms</div>
+      </div>
+    </div>
+
+    <section class="chart-panel">
+      <div class="chart-header">
+        <div class="chart-title">Round-Trip Acoustic Energy Trace (0 → 100 ft Wall → 200 ft Return) — Energized Orange Trace</div>
+        <div class="chart-stats">
+          <span style="color:#fb923c;" id="chartActiveVoxels">Active Orange Voxels: 0.0%</span>
+          <span style="color:#f87171;" id="chartZeroStatus">Zero-Energy Marker: Armed</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="chartCanvas"></canvas>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  const simCanvas = document.getElementById('simCanvas');
+  const ctx = simCanvas.getContext('2d');
+  const chartCanvas = document.getElementById('chartCanvas');
+  const cctx = chartCanvas.getContext('2d');
+
+  // State parameters
+  const state = {
+    freq: 21.0,       // kHz
+    hum: 45,          // %
+    temp: 20,         // C
+    smoke: 10,        // %
+    refl: 85,         // % wall reflection at 100 ft
+    coneDeg: 14,      // deg
+    vibGain: 1.2,
+    tau: 0.85,        // s orange decay
+    simSpeed: 1.0,
+    yaw: -0.42,
+    pitch: 0.24,
+    zoom: 1.05,
+    pulseDistFt: 0,   // 0 to 200 ft
+    zeroMarkers: [],  // { distFt, createdAtMs, cycleId }
+    cycleId: 0,
+    zeroRecordedThisCycle: false
+  };
+
+  // UI bindings
+  const sliders = [
+    { id: 'slFreq', key: 'freq', valId: 'valFreq', fmt: v => `${v.toFixed(1)} kHz` },
+    { id: 'slHum', key: 'hum', valId: 'valHum', fmt: v => `${Math.round(v)}%` },
+    { id: 'slTemp', key: 'temp', valId: 'valTemp', fmt: v => `${Math.round(v)}°C` },
+    { id: 'slSmoke', key: 'smoke', valId: 'valSmoke', fmt: v => `${Math.round(v)}%` },
+    { id: 'slRefl', key: 'refl', valId: 'valRefl', fmt: v => `${Math.round(v)}%` },
+    { id: 'slCone', key: 'coneDeg', valId: 'valCone', fmt: v => `${Math.round(v)}°` },
+    { id: 'slVib', key: 'vibGain', valId: 'valVib', fmt: v => `${v.toFixed(1)}x` },
+    { id: 'slTau', key: 'tau', valId: 'valTau', fmt: v => `${v.toFixed(2)} s` },
+    { id: 'slSpeed', key: 'simSpeed', valId: 'valSpeed', fmt: v => `${v.toFixed(1)}x` }
+  ];
+
+  sliders.forEach(s => {
+    const el = document.getElementById(s.id);
+    const out = document.getElementById(s.valId);
+    el.addEventListener('input', () => {
+      state[s.key] = parseFloat(el.value);
+      out.textContent = s.fmt(state[s.key]);
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+    });
+  });
+
+  const presets = {
+    dry:     { freq: 21.0, hum: 45, temp: 20, smoke: 10, refl: 85, coneDeg: 14 },
+    humid:   { freq: 18.0, hum: 88, temp: 28, smoke: 5,  refl: 85, coneDeg: 14 },
+    smoke:   { freq: 26.0, hum: 25, temp: 68, smoke: 72, refl: 60, coneDeg: 16 },
+    extreme: { freq: 38.0, hum: 15, temp: 55, smoke: 88, refl: 35, coneDeg: 18 }
+  };
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = presets[btn.dataset.preset];
+      if (!p) return;
+      Object.assign(state, p);
+      sliders.forEach(s => {
+        if (p[s.key] !== undefined) {
+          document.getElementById(s.id).value = p[s.key];
+          document.getElementById(s.valId).textContent = s.fmt(p[s.key]);
+        }
+      });
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      restartPulse();
+    });
+  });
+
+  function restartPulse() {
+    state.pulseDistFt = 0;
+    state.cycleId++;
+    state.zeroRecordedThisCycle = false;
+  }
+
+  document.getElementById('btnPulse').addEventListener('click', restartPulse);
+  document.getElementById('btnResetView').addEventListener('click', () => {
+    state.yaw = -0.42;
+    state.pitch = 0.24;
+    state.zoom = 1.05;
+  });
+
+  // Orbit camera controls
+  let dragging = false, lastX = 0, lastY = 0;
+  simCanvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    state.yaw += (e.clientX - lastX) * 0.0065;
+    state.pitch = Math.max(-0.95, Math.min(1.15, state.pitch + (e.clientY - lastY) * 0.0065));
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+  simCanvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.zoom = Math.max(0.55, Math.min(2.2, state.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+  }, { passive: false });
+
+  // Physics model (ISO 9613-1 inspired + particulate scattering)
+  function computeMediumPhysics() {
+    const T_k = state.temp + 273.15;
+    const c = 331.3 * Math.sqrt(T_k / 273.15) * (1 + 0.0016 * (state.hum / 100));
+    const f = state.freq; // kHz
+    // Simplified ISO 9613-1 molecular relaxation + classical absorption in dB/m
+    const hFactor = 1.35 - 0.85 * Math.sin((state.hum / 100) * Math.PI * 0.72);
+    const tempFactor = 1 + 0.008 * Math.max(0, state.temp - 20);
+    const alphaAir = (0.011 * Math.pow(f, 1.48) * hFactor * tempFactor);
+    const alphaParticulate = (state.smoke / 100) * (0.024 * f + 0.45);
+    const alphaTotalDbPerM = alphaAir + alphaParticulate;
+    return { c, alphaTotalDbPerM };
+  }
+
+  // Compute remaining normalized energy (0..1) at total path distance dFt (0..200 ft)
+  // Includes atmospheric absorption + spherical/beam divergence + wall reflection at 100 ft
+  // Smoothly hits exact 0.0 once attenuated below the noise floor threshold
+  const ZERO_FLOOR = 0.018; // 1.8% noise floor where signal vanishes to 0%
+
+  function energyAtPathFt(dFt, physics) {
+    const dM = dFt * 0.3048;
+    const dbLossAir = physics.alphaTotalDbPerM * dM;
+    // Geometric beam spreading factor
+    const coneScale = state.coneDeg / 14.0;
+    const geomFactor = 1.0 / (1.0 + 0.0085 * dFt * coneScale);
+    let energy = Math.pow(10, -dbLossAir / 10.0) * geomFactor;
+
+    // Wall reflection loss at 100 ft bounce
+    if (dFt >= 100.0) {
+      energy *= (state.refl / 100.0);
+    }
+
+    if (energy <= ZERO_FLOOR) return 0.0;
+    // Remap [ZERO_FLOOR .. 1] -> [0 .. 1] so the curve smoothly touches 0.0%
+    return Math.min(1.0, Math.max(0.0, (energy - ZERO_FLOOR) / (1.0 - ZERO_FLOOR)));
+  }
+
+  // Build 3D Air Voxel Lattice from 0 to 100 ft
+  const voxels = [];
+  const SLICES = 26;
+  for (let s = 1; s <= SLICES; s++) {
+    const frac = s / SLICES; // 0..1 along 0..100 ft
+    const distFt = frac * 100.0;
+    const rings = s < 5 ? 1 : (s < 13 ? 2 : 3);
+    voxels.push({
+      distFt, frac, rNorm: 0, angle: 0,
+      energy: 0, dispX: 0, dispY: 0, dispZ: 0,
+      velX: 0, velY: 0, velZ: 0, phaseSeed: Math.random() * Math.PI * 2
+    });
+    for (let r = 1; r <= rings; r++) {
+      const rNorm = r / rings;
+      const count = r * 6;
+      for (let k = 0; k < count; k++) {
+        const angle = (k / count) * Math.PI * 2 + s * 0.25;
+        voxels.push({
+          distFt, frac, rNorm, angle,
+          energy: 0, dispX: 0, dispY: 0, dispZ: 0,
+          velX: 0, velY: 0, velZ: 0, phaseSeed: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+
+  // Resize canvases crisply
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vw = simCanvas.parentElement.clientWidth;
+    const vh = simCanvas.parentElement.clientHeight;
+    simCanvas.width = vw * dpr;
+    simCanvas.height = vh * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cw = chartCanvas.parentElement.clientWidth;
+    const ch = chartCanvas.parentElement.clientHeight;
+    chartCanvas.width = cw * dpr;
+    chartCanvas.height = ch * dpr;
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // 3D Projection helper
+  function project3D(x, y, z, w, h) {
+    // Center around midpoint of 100 ft beam (x = 0)
+    const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+    const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+
+    const x1 = x * cy - z * sy;
+    const z1 = x * sy + z * cy;
+    const y2 = y * cp - z1 * sp;
+    const z2 = y * sp + z1 * cp;
+
+    const fov = 680 * state.zoom;
+    const camDist = 660;
+    const scale = fov / Math.max(120, camDist + z2);
+    return {
+      sx: w * 0.5 + x1 * scale,
+      sy: h * 0.48 + y2 * scale,
+      scale,
+      depth: z2
+    };
+  }
+
+  let lastTime = performance.now();
+
+  function step(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    const physics = computeMediumPhysics();
+
+    // Update telemetry UI
+    const totalTofMs = (60.96 / physics.c) * 1000; // 200 ft = 60.96 m
+    const dbLoss200 = physics.alphaTotalDbPerM * 60.96;
+    const returnEnergyPct = energyAtPathFt(200.0, physics) * 100;
+
+    document.getElementById('telAtten').textContent = `${physics.alphaTotalDbPerM.toFixed(2)} dB/m`;
+    document.getElementById('telLoss200').textContent = `-${dbLoss200.toFixed(1)} dB`;
+    document.getElementById('telSpeed').textContent = `${physics.c.toFixed(1)} m/s`;
+    document.getElementById('telReturnEnergy').textContent = `${returnEnergyPct.toFixed(1)}%`;
+
+    // Advance round-trip pulse (0 -> 200 ft)
+    // Visual speed scaled nicely so round-trip takes ~3.6 seconds at 1.0x
+    const ftPerSec = 56.0 * state.simSpeed;
+    state.pulseDistFt += ftPerSec * dt;
+    if (state.pulseDistFt >= 200.0) {
+      state.pulseDistFt -= 200.0;
+      state.cycleId++;
+      state.zeroRecordedThisCycle = false;
+    }
+
+    const curPathFt = state.pulseDistFt;
+    const isOutbound = curPathFt <= 100.0;
+    const wavefrontXFt = isOutbound ? curPathFt : (200.0 - curPathFt);
+    const waveEnergy = energyAtPathFt(curPathFt, physics);
+
+    // Record red dot marker when the energized orange trace hits zero energy remaining
+    if (waveEnergy <= 0.0001 && !state.zeroRecordedThisCycle && curPathFt > 1.0) {
+      state.zeroRecordedThisCycle = true;
+      state.zeroMarkers.push({
+        distFt: curPathFt,
+        createdAtMs: now
+      });
+    }
+
+    // Prune red dots older than 2.0 seconds (2000 ms)
+    state.zeroMarkers = state.zeroMarkers.filter(m => (now - m.createdAtMs) <= 2000);
+
+    // Update HUD status pill
+    const hudPhase = document.getElementById('hudPhase');
+    if (waveEnergy <= 0.0001) {
+      hudPhase.textContent = 'SIGNAL EXTINGUISHED (0% ENERGY)';
+      hudPhase.className = 'phase-pill phase-dead';
+    } else if (isOutbound) {
+      hudPhase.textContent = 'OUTBOUND CHIRP (0 → 100 ft)';
+      hudPhase.className = 'phase-pill phase-out';
+    } else {
+      hudPhase.textContent = 'RETURN ECHO (100 → 0 ft)';
+      hudPhase.className = 'phase-pill phase-ret';
+    }
+    const elapsedTof = (curPathFt / 200.0) * totalTofMs;
+    document.getElementById('hudDist').textContent = `Path Traveled: ${curPathFt.toFixed(1)} ft / 200.0 ft`;
+    document.getElementById('hudTof').textContent = `Elapsed ToF: ${elapsedTof.toFixed(1)} ms / ${totalTofMs.toFixed(1)} ms`;
+
+    const zeroStatusEl = document.getElementById('chartZeroStatus');
+    if (state.zeroMarkers.length > 0) {
+      const latest = state.zeroMarkers[state.zeroMarkers.length - 1];
+      const remSec = Math.max(0, 2.0 - (now - latest.createdAtMs) / 1000);
+      zeroStatusEl.textContent = `Zero-Energy Red Dot @ ${latest.distFt.toFixed(1)} ft (${remSec.toFixed(1)}s)`;
+    } else {
+      zeroStatusEl.textContent = `Zero-Energy Marker: Armed`;
+    }
+
+    // Update 3D air voxels
+    const beamLenPx = 460;
+    const halfAngleRad = (state.coneDeg * 0.5) * Math.PI / 180;
+    const maxRadiusPx = Math.tan(halfAngleRad) * beamLenPx * 1.45;
+    let totalOrangeEnergy = 0;
+
+    for (let i = 0; i < voxels.length; i++) {
+      const v = voxels[i];
+      const distFromWave = Math.abs(v.distFt - wavefrontXFt);
+      const packetWidthFt = 7.5;
+
+      if (distFromWave < packetWidthFt && waveEnergy > 0.001) {
+        const proximity = 1.0 - (distFromWave / packetWidthFt);
+        // Absorption impulse proportional to medium attenuation & remaining wave energy
+        const absorbRate = Math.min(1.0, (physics.alphaTotalDbPerM * 0.42 + 0.25) * waveEnergy);
+        const targetE = Math.min(1.0, proximity * (0.45 + 0.55 * absorbRate));
+        if (targetE > v.energy) {
+          v.energy = targetE;
+        }
+        // Spring impulse along wave direction + radial breathing
+        const dirSign = isOutbound ? 1 : -1;
+        const kick = proximity * waveEnergy * state.vibGain * 26.0;
+        v.velX += dirSign * kick * Math.cos(now * 0.035 + v.phaseSeed) * dt * 18;
+        v.velY += kick * 0.55 * Math.sin(v.angle) * Math.sin(now * 0.04 + v.phaseSeed) * dt * 18;
+        v.velZ += kick * 0.55 * Math.cos(v.angle) * Math.sin(now * 0.04 + v.phaseSeed) * dt * 18;
+      }
+
+      // Exponential thermal relaxation back to quiescent cyan
+      v.energy *= Math.exp(-dt / Math.max(0.1, state.tau));
+      totalOrangeEnergy += v.energy;
+
+      // Damped harmonic spring physics for voxel position
+      const stiffness = 68.0;
+      const damping = 7.2;
+      v.velX += (-stiffness * v.dispX - damping * v.velX) * dt;
+      v.velY += (-stiffness * v.dispY - damping * v.velY) * dt;
+      v.velZ += (-stiffness * v.dispZ - damping * v.velZ) * dt;
+      v.dispX += v.velX * dt;
+      v.dispY += v.velY * dt;
+      v.dispZ += v.velZ * dt;
+    }
+
+    const activePct = (totalOrangeEnergy / voxels.length) * 100;
+    document.getElementById('chartActiveVoxels').textContent = `Active Orange Voxels: ${activePct.toFixed(1)}%`;
+
+    render3D(beamLenPx, maxRadiusPx, wavefrontXFt, isOutbound, waveEnergy);
+    renderChart(physics, curPathFt, waveEnergy, now);
+
+    requestAnimationFrame(step);
+  }
+
+  function render3D(beamLenPx, maxRadiusPx, wavefrontXFt, isOutbound, waveEnergy) {
+    const w = simCanvas.parentElement.clientWidth;
+    const h = simCanvas.parentElement.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    const startX = -beamLenPx * 0.5;
+    const endX = beamLenPx * 0.5;
+    const floorY = maxRadiusPx + 42;
+
+    // 1. Draw subtle 3D studio floor grid
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+    ctx.lineWidth = 1;
+    for (let gx = startX; gx <= endX; gx += beamLenPx / 10) {
+      const p1 = project3D(gx, floorY, -170, w, h);
+      const p2 = project3D(gx, floorY, 170, w, h);
+      ctx.beginPath();
+      ctx.moveTo(p1.sx, p1.sy);
+      ctx.lineTo(p2.sx, p2.sy);
+      ctx.stroke();
+    }
+    for (let gz = -170; gz <= 170; gz += 42.5) {
+      const p1 = project3D(startX, floorY, gz, w, h);
+      const p2 = project3D(endX, floorY, gz, w, h);
+      ctx.beginPath();
+      ctx.moveTo(p1.sx, p1.sy);
+      ctx.lineTo(p2.sx, p2.sy);
+      ctx.stroke();
+    }
+
+    // 2. Draw Cone Wireframe Rails
+    const apex = project3D(startX, 0, 0, w, h);
+    const ringPts = [];
+    const segs = 36;
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const py = Math.sin(a) * maxRadiusPx;
+      const pz = Math.cos(a) * maxRadiusPx;
+      ringPts.push(project3D(endX, py, pz, w, h));
+    }
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < segs; i += 6) {
+      ctx.beginPath();
+      ctx.moveTo(apex.sx, apex.sy);
+      ctx.lineTo(ringPts[i].sx, ringPts[i].sy);
+      ctx.stroke();
+    }
+
+    // 3. Draw 100 ft Target Reflector Wall Plane
+    const wallHalf = maxRadiusPx * 1.25;
+    const wc1 = project3D(endX, -wallHalf, -wallHalf, w, h);
+    const wc2 = project3D(endX, -wallHalf, wallHalf, w, h);
+    const wc3 = project3D(endX, wallHalf, wallHalf, w, h);
+    const wc4 = project3D(endX, wallHalf, -wallHalf, w, h);
+
+    // Wall impact flash near 100 ft bounce
+    const bounceProximity = Math.max(0, 1 - Math.abs(state.pulseDistFt - 100) / 8.0) * (waveEnergy > 0 ? 1 : 0);
+    ctx.fillStyle = `rgba(${56 + bounceProximity * 199}, ${189 - bounceProximity * 60}, ${248 - bounceProximity * 210}, ${0.07 + bounceProximity * 0.22})`;
+    ctx.strokeStyle = bounceProximity > 0.1 ? 'rgba(251, 146, 60, 0.75)' : 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(wc1.sx, wc1.sy);
+    ctx.lineTo(wc2.sx, wc2.sy);
+    ctx.lineTo(wc3.sx, wc3.sy);
+    ctx.lineTo(wc4.sx, wc4.sy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 100 ft boundary ring
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ringPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy));
+    ctx.stroke();
+
+    // 4. Draw Active Wavefront Ring (Outbound Cyan or Return Orange)
+    if (waveEnergy > 0.002) {
+      const wfFrac = wavefrontXFt / 100.0;
+      const wfX = startX + wfFrac * beamLenPx;
+      const wfR = Math.max(6, wfFrac * maxRadiusPx);
+      ctx.strokeStyle = isOutbound
+        ? `rgba(56, 189, 248, ${0.25 + 0.65 * waveEnergy})`
+        : `rgba(251, 146, 60, ${0.25 + 0.65 * waveEnergy})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const p = project3D(wfX, Math.sin(a) * wfR, Math.cos(a) * wfR, w, h);
+        i === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.stroke();
+    }
+
+    // 5. Project & Depth-Sort All Voxels
+    const projected = new Array(voxels.length);
+    for (let i = 0; i < voxels.length; i++) {
+      const v = voxels[i];
+      const baseX = startX + v.frac * beamLenPx;
+      const baseR = v.frac * maxRadiusPx * v.rNorm;
+      const baseY = Math.sin(v.angle) * baseR;
+      const baseZ = Math.cos(v.angle) * baseR;
+      const p = project3D(baseX + v.dispX, baseY + v.dispY, baseZ + v.dispZ, w, h);
+      projected[i] = { p, v };
+    }
+    projected.sort((a, b) => b.p.depth - a.p.depth);
+
+    for (let i = 0; i < projected.length; i++) {
+      const { p, v } = projected[i];
+      const e = v.energy; // 0 = cyan, 1 = bright orange
+      const radius = Math.max(2.0, (3.1 + e * 2.5) * p.scale);
+
+      // Interpolate color: Quiescent Cyan (#38bdf8 -> 56, 189, 248) to Energized Orange (#ff7612 -> 255, 118, 18)
+      const rCol = Math.round(56 + e * 199);
+      const gCol = Math.round(189 - e * 71);
+      const bCol = Math.round(248 - e * 230);
+
+      // Soft thermal glow halo for energized orange voxels
+      if (e > 0.08) {
+        const glowR = radius * (2.1 + e * 1.1);
+        const grad = ctx.createRadialGradient(p.sx, p.sy, radius * 0.2, p.sx, p.sy, glowR);
+        grad.addColorStop(0, `rgba(255, 122, 20, ${0.42 * e})`);
+        grad.addColorStop(1, 'rgba(255, 122, 20, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Specular 3D shaded voxel sphere
+      const sGrad = ctx.createRadialGradient(
+        p.sx - radius * 0.32, p.sy - radius * 0.32, radius * 0.1,
+        p.sx, p.sy, radius
+      );
+      sGrad.addColorStop(0, `rgba(${Math.min(255, rCol + 65)}, ${Math.min(255, gCol + 65)}, ${Math.min(255, bCol + 65)}, 0.96)`);
+      sGrad.addColorStop(0.7, `rgba(${rCol}, ${gCol}, ${bCol}, 0.92)`);
+      sGrad.addColorStop(1, `rgba(${Math.round(rCol * 0.45)}, ${Math.round(gCol * 0.45)}, ${Math.round(bCol * 0.45)}, 0.88)`);
+
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 6. Labels for 0 ft Transceiver and 100 ft Reflector Wall
+    ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(apex.sx, apex.sy, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText('Transceiver Array (0 ft / 200 ft)', apex.sx - 68, apex.sy - 12);
+
+    const topWallLabel = project3D(endX, -maxRadiusPx - 14, 0, w, h);
+    ctx.fillStyle = '#34d399';
+    ctx.fillText('100 ft Target Wall (Bounce)', topWallLabel.sx - 64, topWallLabel.sy);
+  }
+
+  function renderChart(physics, curPathFt, curEnergy, now) {
+    const w = chartCanvas.parentElement.clientWidth;
+    const h = chartCanvas.parentElement.clientHeight;
+    cctx.clearRect(0, 0, w, h);
+
+    const padL = 44;
+    const padR = 18;
+    const padT = 10;
+    const padB = 22;
+    const plotW = Math.max(60, w - padL - padR);
+    const plotH = Math.max(40, h - padT - padB);
+
+    const xOf = dFt => padL + (dFt / 200.0) * plotW;
+    const yOf = e => padT + (1.0 - e) * plotH;
+
+    // Horizontal grid lines (0%, 25%, 50%, 75%, 100%)
+    cctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+    cctx.textAlign = 'right';
+    cctx.textBaseline = 'middle';
+    for (let pct = 0; pct <= 100; pct += 25) {
+      const y = yOf(pct / 100);
+      cctx.strokeStyle = pct === 0 ? 'rgba(148, 163, 184, 0.35)' : 'rgba(30, 41, 59, 0.75)';
+      cctx.lineWidth = 1;
+      cctx.beginPath();
+      cctx.moveTo(padL, y);
+      cctx.lineTo(padL + plotW, y);
+      cctx.stroke();
+
+      cctx.fillStyle = '#64748b';
+      cctx.fillText(`${pct}%`, padL - 6, y);
+    }
+
+    // X-axis ticks (0 ft, 50 ft, 100 ft Bounce, 150 ft, 200 ft Return)
+    cctx.textAlign = 'center';
+    cctx.textBaseline = 'top';
+    const xTicks = [
+      { d: 0, lbl: '0 ft (TX)' },
+      { d: 50, lbl: '50 ft' },
+      { d: 100, lbl: '100 ft (Wall Bounce)' },
+      { d: 150, lbl: '150 ft' },
+      { d: 200, lbl: '200 ft (RX)' }
+    ];
+    xTicks.forEach(t => {
+      const x = xOf(t.d);
+      cctx.strokeStyle = t.d === 100 ? 'rgba(52, 211, 153, 0.45)' : 'rgba(30, 41, 59, 0.6)';
+      cctx.setLineDash(t.d === 100 ? [4, 3] : []);
+      cctx.beginPath();
+      cctx.moveTo(x, padT);
+      cctx.lineTo(x, padT + plotH);
+      cctx.stroke();
+      cctx.setLineDash([]);
+
+      cctx.fillStyle = t.d === 100 ? '#34d399' : '#64748b';
+      cctx.fillText(t.lbl, x, padT + plotH + 5);
+    });
+
+    // Reference Geometric Spreading Only curve (dashed cyan)
+    cctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    cctx.lineWidth = 1.4;
+    cctx.setLineDash([4, 4]);
+    cctx.beginPath();
+    for (let d = 0; d <= 200; d += 2) {
+      const coneScale = state.coneDeg / 14.0;
+      let g = 1.0 / (1.0 + 0.0085 * d * coneScale);
+      if (d >= 100) g *= (state.refl / 100.0);
+      const x = xOf(d), y = yOf(g);
+      d === 0 ? cctx.moveTo(x, y) : cctx.lineTo(x, y);
+    }
+    cctx.stroke();
+    cctx.setLineDash([]);
+
+    // Full Round-Trip Baseline Orange Curve (faint guide)
+    cctx.strokeStyle = 'rgba(251, 146, 60, 0.25)';
+    cctx.lineWidth = 1.6;
+    cctx.beginPath();
+    for (let d = 0; d <= 200; d += 1) {
+      const e = energyAtPathFt(d, physics);
+      const x = xOf(d), y = yOf(e);
+      d === 0 ? cctx.moveTo(x, y) : cctx.lineTo(x, y);
+    }
+    cctx.stroke();
+
+    // Active Energized Orange Trace up to current pulse distance (0 -> curPathFt)
+    const grad = cctx.createLinearGradient(padL, padT, padL, padT + plotH);
+    grad.addColorStop(0, 'rgba(255, 122, 20, 0.34)');
+    grad.addColorStop(1, 'rgba(255, 122, 20, 0.02)');
+
+    cctx.beginPath();
+    cctx.moveTo(xOf(0), yOf(0));
+    for (let d = 0; d <= curPathFt; d += 1) {
+      cctx.lineTo(xOf(d), yOf(energyAtPathFt(d, physics)));
+    }
+    cctx.lineTo(xOf(curPathFt), yOf(curEnergy));
+    cctx.lineTo(xOf(curPathFt), yOf(0));
+    cctx.closePath();
+    cctx.fillStyle = grad;
+    cctx.fill();
+
+    // Bright energized orange stroke
+    cctx.strokeStyle = '#ff7a14';
+    cctx.lineWidth = 2.6;
+    cctx.beginPath();
+    for (let d = 0; d <= curPathFt; d += 1) {
+      const x = xOf(d), y = yOf(energyAtPathFt(d, physics));
+      d === 0 ? cctx.moveTo(x, y) : cctx.lineTo(x, y);
+    }
+    cctx.lineTo(xOf(curPathFt), yOf(curEnergy));
+    cctx.stroke();
+
+    // Current pulse head dot on the orange trace
+    const headX = xOf(curPathFt);
+    const headY = yOf(curEnergy);
+    cctx.fillStyle = curEnergy > 0.001 ? '#ffb703' : '#ef4444';
+    cctx.beginPath();
+    cctx.arc(headX, headY, 4.2, 0, Math.PI * 2);
+    cctx.fill();
+
+    // Persistent 2-second RED DOT markers wherever the orange trace hits 0 energy remaining
+    state.zeroMarkers.forEach(m => {
+      const age = (now - m.createdAtMs) / 1000; // 0..2.0 s
+      const fade = Math.max(0, 1.0 - Math.pow(age / 2.0, 2.2));
+      const mx = xOf(m.distFt);
+      const my = yOf(0); // Exactly on the 0% baseline of the trace
+
+      // Outer pulsing ring
+      const pulseR = 7 + (age % 0.6) * 14;
+      cctx.strokeStyle = `rgba(239, 68, 68, ${0.75 * fade})`;
+      cctx.lineWidth = 1.6;
+      cctx.beginPath();
+      cctx.arc(mx, my, pulseR, 0, Math.PI * 2);
+      cctx.stroke();
+
+      // Glowing red dot
+      const rGrad = cctx.createRadialGradient(mx, my, 1, mx, my, 11);
+      rGrad.addColorStop(0, `rgba(255, 90, 90, ${fade})`);
+      rGrad.addColorStop(0.5, `rgba(239, 68, 68, ${0.95 * fade})`);
+      rGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      cctx.fillStyle = rGrad;
+      cctx.beginPath();
+      cctx.arc(mx, my, 11, 0, Math.PI * 2);
+      cctx.fill();
+
+      cctx.fillStyle = `rgba(255, 59, 59, ${fade})`;
+      cctx.beginPath();
+      cctx.arc(mx, my, 4.8, 0, Math.PI * 2);
+      cctx.fill();
+
+      cctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * fade})`;
+      cctx.lineWidth = 1.1;
+      cctx.stroke();
+
+      // Label above the red dot
+      cctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+      cctx.textAlign = 'center';
+      cctx.textBaseline = 'bottom';
+      cctx.fillStyle = `rgba(252, 165, 165, ${fade})`;
+      cctx.fillText(`0% @ ${m.distFt.toFixed(0)} ft`, mx, my - 9);
+    });
+  }
+
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

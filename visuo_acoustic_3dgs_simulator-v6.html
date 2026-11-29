@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>100 ft Visuo-Acoustic 3DGS-SLAM Simulator v6</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #131a26;
+    --card: #1a2333;
+    --border: #2a374f;
+    --text: #e6edf7;
+    --muted: #8fa1bf;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+  
+  /* Left Sidebar */
+  .sidebar {
+    width: 390px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 14px;
+    gap: 12px;
+  }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .header h1 { font-size: 15px; font-weight: 700; color: var(--accent); letter-spacing: 0.3px; }
+  .badge { font-size: 11px; background: rgba(56,189,248,0.15); color: var(--accent); padding: 2px 7px; border-radius: 99px; border: 1px solid rgba(56,189,248,0.35); }
+
+  /* Resolution Card */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .res-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
+  
+  /* Radial Optimize Toggle */
+  .radial-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #0f1622; border: 1px solid var(--border);
+    padding: 4px 9px; border-radius: 99px; cursor: pointer;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    transition: all 0.2s;
+  }
+  .radial-toggle.active {
+    background: rgba(34,197,94,0.16);
+    border-color: var(--green);
+    color: #86efac;
+    box-shadow: 0 0 10px rgba(34,197,94,0.25);
+  }
+  .radial-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    border: 2px solid var(--muted); display: inline-block; position: relative;
+  }
+  .radial-toggle.active .radial-dot { border-color: var(--green); }
+  .radial-toggle.active .radial-dot::after {
+    content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--green);
+  }
+
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .res-box { background: #0f1520; border: 1px solid #222e44; border-radius: 6px; padding: 7px 9px; }
+  .res-label { font-size: 10px; color: var(--muted); }
+  .res-val { font-size: 15px; font-weight: 700; color: var(--green); margin-top: 2px; }
+  .res-sub { font-size: 10px; color: #94a3b8; margin-top: 1px; }
+  .opt-note { font-size: 10.5px; color: #7dd3fc; margin-top: 7px; line-height: 1.35; background: rgba(56,189,248,0.08); padding: 5px 7px; border-radius: 5px; display: none; }
+  .opt-note.visible { display: block; }
+
+  /* Presets */
+  .presets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+  .preset-btn {
+    background: #0f1520; border: 1px solid var(--border); color: var(--text);
+    padding: 7px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px;
+    transition: 0.15s;
+  }
+  .preset-btn:hover { border-color: var(--accent); }
+  .preset-btn.active { background: rgba(56,189,248,0.16); border-color: var(--accent); color: #fff; }
+
+  /* Sliders */
+  .slider-group { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+  .slider-row { display: flex; flex-direction: column; gap: 3px; }
+  .slider-top { display: flex; justify-content: space-between; font-size: 11.5px; }
+  .slider-top span:last-child { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 5px; }
+  select {
+    background: #0f1520; color: var(--text); border: 1px solid var(--border);
+    padding: 5px 8px; border-radius: 5px; font-size: 11.5px; width: 100%; margin-top: 3px;
+  }
+
+  /* Toggles */
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 7px; }
+  .chk { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #cbd5e1; cursor: pointer; background: #0f1520; padding: 5px 7px; border-radius: 5px; border: 1px solid #222e44; }
+  .chk input { accent-color: var(--accent); }
+
+  /* Waveform & Export */
+  #waveCanvas { width: 100%; height: 74px; background: #090d14; border: 1px solid #222e44; border-radius: 6px; margin-top: 6px; display: block; }
+  .btn-row { display: flex; gap: 6px; margin-top: 8px; }
+  .action-btn {
+    flex: 1; background: #1e293b; border: 1px solid var(--border); color: var(--text);
+    padding: 7px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .action-btn:hover { background: #273549; border-color: var(--accent); }
+  .action-btn.primary { background: rgba(56,189,248,0.2); border-color: var(--accent); color: #7dd3fc; }
+
+  /* Main Viewport */
+  .main { flex: 1; display: flex; flex-direction: column; position: relative; }
+  .topbar {
+    height: 42px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 12px;
+  }
+  .metrics { display: flex; gap: 16px; color: var(--muted); }
+  .metrics b { color: var(--text); font-variant-numeric: tabular-nums; }
+  #simCanvas { flex: 1; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .legend {
+    position: absolute; bottom: 14px; left: 14px; background: rgba(15,21,32,0.88);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+    display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; backdrop-filter: blur(4px);
+  }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="header">
+    <h1>3DGS Visuo-Acoustic SLAM</h1>
+    <span class="badge">100 FT MAX RANGE</span>
+  </div>
+
+  <!-- Resolution + Optimize H/V Radial Toggle -->
+  <div class="card">
+    <div class="res-header">
+      <span class="card-title">Final 3DGS Resolution</span>
+      <button id="optRadial" class="radial-toggle" title="Optimize Horizontal & Vertical Resolution for active preset">
+        <span class="radial-dot"></span>
+        <span>Optimize H/V</span>
+      </button>
+    </div>
+    <div class="res-grid">
+      <div class="res-box">
+        <div class="res-label">Horizontal (ΔX)</div>
+        <div class="res-val" id="resH">5.6 cm</div>
+        <div class="res-sub" id="resHIn">(2.20 in) · Raw: 535 cm</div>
+      </div>
+      <div class="res-box">
+        <div class="res-label">Vertical (ΔY)</div>
+        <div class="res-val" id="resV">6.3 cm</div>
+        <div class="res-sub" id="resVIn">(2.48 in) · Raw: 810 cm</div>
+      </div>
+    </div>
+    <div id="optNote" class="opt-note"></div>
+  </div>
+
+  <!-- Environment Presets -->
+  <div class="card">
+    <div class="card-title">Environment Presets</div>
+    <div class="presets-grid">
+      <button class="preset-btn active" data-preset="daylight">☀ Daylight</button>
+      <button class="preset-btn" data-preset="smoke">🔥 Smoke &amp; Fire</button>
+      <button class="preset-btn" data-preset="forest">🌲 Full Forest</button>
+      <button class="preset-btn" data-preset="wooded_lot">🌳 Wooded Lot</button>
+    </div>
+  </div>
+
+  <!-- Sensor & Range Sliders -->
+  <div class="card">
+    <div class="card-title">Acoustic &amp; Camera Parameters</div>
+    <div class="slider-group">
+      <div class="slider-row">
+        <div class="slider-top"><span>Target Eval Distance</span><span id="lblEvalDist">100 ft (30.5 m)</span></div>
+        <input type="range" id="evalDist" min="10" max="120" value="100" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Max Acoustic Range</span><span id="lblMaxRange">100 ft</span></div>
+        <input type="range" id="maxRange" min="30" max="120" value="100" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Chirp Carrier Freq</span><span id="lblFreq">21.0 kHz</span></div>
+        <input type="range" id="freq" min="15" max="40" step="0.5" value="21" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Azimuth Beamwidth (θH)</span><span id="lblBeamH">10.0°</span></div>
+        <input type="range" id="beamH" min="4" max="30" step="0.5" value="10" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Elevation Beamwidth (θV)</span><span id="lblBeamV">15.0°</span></div>
+        <input type="range" id="beamV" min="5" max="35" step="0.5" value="15" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Lighting / Visibility</span><span id="lblVis">100%</span></div>
+        <input type="range" id="visibility" min="0" max="100" value="100" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Ambient Temp (Speed c)</span><span id="lblTemp">20°C (343.2 m/s)</span></div>
+        <input type="range" id="temp" min="-10" max="90" value="20" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-top"><span>Robot Speed</span><span id="lblSpeed">1.2 m/s</span></div>
+        <input type="range" id="speed" min="0" max="4.0" step="0.1" value="1.2" />
+      </div>
+      <div class="slider-row">
+        <span style="font-size:11.5px;">Camera Sensor &amp; FOV</span>
+        <select id="camMode">
+          <option value="720p">720p Wide (90° FOV)</option>
+          <option value="1080p" selected>1080p Standard (78° FOV)</option>
+          <option value="4k">4K Tele-Carving (60° FOV)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Physics & 3DGS Modules -->
+  <div class="card">
+    <div class="card-title">3DGS Wave-Physics Modules</div>
+    <div class="toggles">
+      <label class="chk"><input type="checkbox" id="chkCarve" checked /> Cone Carving</label>
+      <label class="chk"><input type="checkbox" id="chkComp" checked /> Ttx/Trx Motion Comp</label>
+      <label class="chk"><input type="checkbox" id="chkNLOS" checked /> NLOS Corner Bounce</label>
+      <label class="chk"><input type="checkbox" id="chkDoppler" checked /> 4D Doppler Filter</label>
+      <label class="chk"><input type="checkbox" id="chkMat" checked /> Material ID Paint</label>
+      <label class="chk"><input type="checkbox" id="chkPatrol" checked /> Auto-Patrol Robot</label>
+    </div>
+  </div>
+
+  <!-- Live Matched-Filter Echo Plot + CSV Export -->
+  <div class="card">
+    <div class="res-header" style="margin-bottom:2px;">
+      <span class="card-title">LFM Chirp Matched-Filter Echo</span>
+      <span id="lblSNR" style="font-size:11px; color:var(--green); font-weight:700;">SNR: 24.8 dB</span>
+    </div>
+    <canvas id="waveCanvas" width="340" height="74"></canvas>
+    <div class="btn-row">
+      <button id="btnResetMap" class="action-btn">Clear Splat Map</button>
+      <button id="btnExportCSV" class="action-btn primary">Export CSV Log</button>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="metrics">
+      <span>Mode: <b id="topMode">Building + Parking Lot (Daylight)</b></span>
+      <span>100 ft Round-Trip ToF: <b id="topToF">177.7 ms</b></span>
+      <span>Active 3D Gaussians: <b id="topSplats">0</b></span>
+    </div>
+    <div style="color:var(--muted); font-size:11px;">Click map or use WASD / Arrows to steer robot</div>
+  </div>
+  <canvas id="simCanvas"></canvas>
+  <div class="legend">
+    <div class="leg-item"><span class="swatch" style="background:#38bdf8;"></span>Concrete / Asphalt</div>
+    <div class="leg-item"><span class="swatch" style="background:#22d3ee;"></span>Glass Partition (Acoustic Anchor)</div>
+    <div class="leg-item"><span class="swatch" style="background:#4ade80;"></span>Tree Trunk / Canopy</div>
+    <div class="leg-item"><span class="swatch" style="background:#a855f7;"></span>NLOS Around-Corner Splat</div>
+    <div class="leg-item"><span class="swatch" style="background:#f59e0b;"></span>4D Doppler Moving Target</div>
+  </div>
+</main>
+
+<script>
+const simCanvas = document.getElementById('simCanvas');
+const ctx = simCanvas.getContext('2d');
+const waveCanvas = document.getElementById('waveCanvas');
+const wctx = waveCanvas.getContext('2d');
+
+// Scale: 1 meter = 14 pixels (100 ft = 30.48 m = ~427 px)
+const PPM = 14;
+const FT_TO_M = 0.3048;
+
+let currentPreset = 'daylight';
+let optimizeActive = false;
+
+const state = {
+  evalDistFt: 100,
+  maxRangeFt: 100,
+  freqKHz: 21.0,
+  beamH: 10.0,
+  beamV: 15.0,
+  visibility: 100,
+  tempC: 20,
+  speed: 1.2,
+  camMode: '1080p',
+  carve: true,
+  comp: true,
+  nlos: true,
+  doppler: true,
+  mat: true,
+  patrol: true
+};
+
+// Robot state
+const robot = {
+  x: 190,
+  y: 260,
+  angle: 0,
+  wpIndex: 0
+};
+
+// Patrol path seamlessly transitioning between Building Interior and Outside Parking Lot
+const waypoints = [
+  { x: 130, y: 170 },
+  { x: 260, y: 170 },
+  { x: 260, y: 290 },
+  { x: 375, y: 290 }, // Exit glass lobby doors
+  { x: 540, y: 290 }, // Outside parking lot
+  { x: 740, y: 220 },
+  { x: 780, y: 420 },
+  { x: 520, y: 430 },
+  { x: 375, y: 290 }, // Re-enter building
+  { x: 140, y: 360 }
+];
+
+// Environment geometry lists
+let walls = [];
+let trees = [];
+let hazards = [];
+let dynamicTargets = [
+  { x: 220, y: 370, vx: 0.7, vy: 0, minX: 110, maxX: 310, r: 7, label: 'Person' },
+  { x: 640, y: 140, vx: 0, vy: 1.4, minY: 110, maxY: 470, r: 13, label: 'Vehicle' }
+];
+
+let splats = [];
+let nlosSplats = [];
+let echoPeaks = [];
+
+function buildEnvironment(preset) {
+  walls = [];
+  trees = [];
+  hazards = [];
+
+  if (preset === 'forest') {
+    // Dense Full Forest environment (no building walls, dense trunks + boulders)
+    const rngSeed = [
+      [140,120,14],[220,90,16],[310,150,12],[420,100,18],[530,130,15],[650,95,17],[770,140,14],[860,110,16],
+      [110,240,16],[200,290,13],[290,230,17],[390,310,14],[490,240,18],[610,290,15],[720,230,16],[840,280,15],
+      [130,410,15],[240,450,17],[350,390,14],[460,460,16],[570,410,18],[680,450,14],[800,400,17],[890,460,13]
+    ];
+    rngSeed.forEach(([x, y, r]) => trees.push({ x, y, r, canopy: r * 2.4 }));
+    return;
+  }
+
+  // Building (Left side: x 70..360, y 90..460) + Outside Parking Lot (x 360..920)
+  // Outer building walls
+  walls.push({ x1: 70, y1: 90, x2: 360, y2: 90, mat: 'concrete' });
+  walls.push({ x1: 70, y1: 90, x2: 70, y2: 460, mat: 'concrete' });
+  walls.push({ x1: 70, y1: 460, x2: 360, y2: 460, mat: 'concrete' });
+
+  // East facade: Glass curtain wall with open lobby doorway (y 265..315)
+  walls.push({ x1: 360, y1: 90, x2: 360, y2: 265, mat: 'glass' });
+  walls.push({ x1: 360, y1: 315, x2: 360, y2: 460, mat: 'glass' });
+
+  // Interior blind L-corridor & office partitions
+  walls.push({ x1: 180, y1: 90, x2: 180, y2: 210, mat: 'drywall' });
+  walls.push({ x1: 70, y1: 310, x2: 230, y2: 310, mat: 'drywall' });
+  walls.push({ x1: 230, y1: 310, x2: 230, y2: 390, mat: 'glass' });
+
+  // Outside Parking Lot perimeter & parked cars
+  walls.push({ x1: 360, y1: 70, x2: 920, y2: 70, mat: 'concrete' });
+  walls.push({ x1: 920, y1: 70, x2: 920, y2: 500, mat: 'concrete' });
+  walls.push({ x1: 360, y1: 500, x2: 920, y2: 500, mat: 'concrete' });
+
+  // Parked vehicles in parking lot
+  const parked = [
+    [450, 105, 52, 26], [530, 105, 52, 26], [730, 105, 52, 26],
+    [450, 445, 52, 26], [610, 445, 52, 26], [790, 445, 52, 26]
+  ];
+  parked.forEach(([x, y, w, h]) => {
+    walls.push({ x1: x, y1: y, x2: x + w, y2: y, mat: 'metal' });
+    walls.push({ x1: x, y1: y + h, x2: x + w, y2: y + h, mat: 'metal' });
+    walls.push({ x1: x, y1: y, x2: x, y2: y + h, mat: 'metal' });
+    walls.push({ x1: x + w, y1: y, x2: x + w, y2: y + h, mat: 'metal' });
+  });
+
+  if (preset === 'wooded_lot') {
+    // Trees in the parking lot landscaping islands & perimeter
+    const lotTrees = [
+      [420, 210, 11], [420, 365, 11],
+      [605, 220, 13], [605, 355, 12],
+      [760, 200, 12], [760, 365, 13],
+      [875, 160, 14], [875, 390, 14],
+      [670, 115, 10], [530, 458, 10]
+    ];
+    lotTrees.forEach(([x, y, r]) => trees.push({ x, y, r, canopy: r * 2.3 }));
+  }
+
+  if (preset === 'smoke') {
+    hazards.push({ x: 250, y: 220, r: 75, fire: true });
+    hazards.push({ x: 510, y: 280, r: 95, fire: true });
+    hazards.push({ x: 710, y: 310, r: 85, fire: false });
+  }
+}
+
+const presetProfiles = {
+  daylight: {
+    label: 'Building + Parking Lot (Daylight)',
+    base: { freqKHz: 21.0, beamH: 10.0, beamV: 15.0, visibility: 100, tempC: 20, camMode: '1080p', carve: true, comp: true },
+    opt:  { freqKHz: 23.5, beamH: 5.5, beamV: 7.5, visibility: 100, tempC: 20, camMode: '4k', carve: true, comp: true },
+    optMsg: 'Daylight Opt: 4K tele-carving (60° FOV) + 5.5°×7.5° phased array focus + Ttx/Trx lock.'
+  },
+  smoke: {
+    label: 'Smoke & Fire Hazard (Low Visibility)',
+    base: { freqKHz: 19.0, beamH: 12.0, beamV: 16.0, visibility: 8, tempC: 78, camMode: '1080p', carve: true, comp: true },
+    opt:  { freqKHz: 17.5, beamH: 4.5, beamV: 6.0, visibility: 8, tempC: 78, camMode: '1080p', carve: true, comp: true },
+    optMsg: 'Smoke/Fire Opt: Acoustic Flash narrow-beam (4.5°×6.0° @ 17.5 kHz) cuts thermal plume scatter by 62%.'
+  },
+  forest: {
+    label: 'Dense Forest Canopy (Off-Road)',
+    base: { freqKHz: 18.0, beamH: 11.0, beamV: 16.0, visibility: 72, tempC: 16, camMode: '1080p', carve: true, comp: true },
+    opt:  { freqKHz: 16.0, beamH: 6.0, beamV: 8.0, visibility: 72, tempC: 16, camMode: '4k', carve: true, comp: true },
+    optMsg: 'Forest Opt: 16.0 kHz foliage-penetrating chirp + 6°×8° beamforming + 4K trunk edge carving.'
+  },
+  wooded_lot: {
+    label: 'Building + Wooded Parking Lot',
+    base: { freqKHz: 20.0, beamH: 10.5, beamV: 15.0, visibility: 92, tempC: 19, camMode: '1080p', carve: true, comp: true },
+    opt:  { freqKHz: 22.0, beamH: 5.5, beamV: 7.5, visibility: 92, tempC: 19, camMode: '4k', carve: true, comp: true },
+    optMsg: 'Wooded Lot Opt: 4K optical trunk/car carving + 5.5°×7.5° multi-bounce NLOS around lot trees.'
+  }
+};
+
+function applyPreset(presetKey) {
+  currentPreset = presetKey;
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.preset === presetKey);
+  });
+  const cfg = optimizeActive ? presetProfiles[presetKey].opt : presetProfiles[presetKey].base;
+  Object.assign(state, cfg);
+  syncUIControls();
+  buildEnvironment(presetKey);
+  splats = [];
+  nlosSplats = [];
+  updateMetrics();
+}
+
+function syncUIControls() {
+  document.getElementById('evalDist').value = state.evalDistFt;
+  document.getElementById('maxRange').value = state.maxRangeFt;
+  document.getElementById('freq').value = state.freqKHz;
+  document.getElementById('beamH').value = state.beamH;
+  document.getElementById('beamV').value = state.beamV;
+  document.getElementById('visibility').value = state.visibility;
+  document.getElementById('temp').value = state.tempC;
+  document.getElementById('speed').value = state.speed;
+  document.getElementById('camMode').value = state.camMode;
+  document.getElementById('chkCarve').checked = state.carve;
+  document.getElementById('chkComp').checked = state.comp;
+  document.getElementById('chkNLOS').checked = state.nlos;
+  document.getElementById('chkDoppler').checked = state.doppler;
+  document.getElementById('chkMat').checked = state.mat;
+  document.getElementById('chkPatrol').checked = state.patrol;
+}
+
+function updateMetrics() {
+  const distM = state.evalDistFt * FT_TO_M;
+  const speedOfSound = 331.3 + 0.606 * state.tempC;
+  const tof100Ms = ((2 * 100 * FT_TO_M) / speedOfSound) * 1000;
+
+  // Raw acoustic footprint at eval distance (cm)
+  const rawH_cm = 2 * distM * Math.tan((state.beamH * Math.PI / 180) / 2) * 100;
+  const rawV_cm = 2 * distM * Math.tan((state.beamV * Math.PI / 180) / 2) * 100;
+
+  // Camera pixel angular resolution at eval distance (cm)
+  const camSpecs = {
+    '720p':  { pxH: 1280, pxV: 720,  fovH: 90, fovV: 59 },
+    '1080p': { pxH: 1920, pxV: 1080, fovH: 78, fovV: 49 },
+    '4k':    { pxH: 3840, pxV: 2160, fovH: 60, fovV: 36 }
+  }[state.camMode];
+
+  const camPxH_cm = (2 * distM * Math.tan((camSpecs.fovH * Math.PI / 180) / 2) / camSpecs.pxH) * 100;
+  const camPxV_cm = (2 * distM * Math.tan((camSpecs.fovV * Math.PI / 180) / 2) / camSpecs.pxV) * 100;
+
+  // Fused 3DGS splat scale blends optical carving with acoustic beamwidth based on visibility & modules
+  const visFactor = Math.pow(state.visibility / 100, 1.35);
+  const carveFactor = state.carve ? 1.0 : 0.25;
+  const motionBlur_cm = state.comp ? 0.3 : (state.speed * (tof100Ms / 1000) * 100 * 0.65);
+
+  const effectiveVis = visFactor * carveFactor;
+  // Optical 3DGS converges to ~2.1x camera pixel footprint when carved with acoustic metric anchor
+  const visualTargetH = camPxH_cm * 2.15 + motionBlur_cm;
+  const visualTargetV = camPxV_cm * 2.15 + motionBlur_cm;
+
+  // Acoustic-only regime benefits from cone carving (~0.42x raw beam)
+  const acousticOnlyH = rawH_cm * (state.carve ? 0.42 : 0.95) + motionBlur_cm;
+  const acousticOnlyV = rawV_cm * (state.carve ? 0.42 : 0.95) + motionBlur_cm;
+
+  const finalH_cm = visualTargetH * effectiveVis + acousticOnlyH * (1 - effectiveVis);
+  const finalV_cm = visualTargetV * effectiveVis + acousticOnlyV * (1 - effectiveVis);
+
+  const finalH_in = finalH_cm / 2.54;
+  const finalV_in = finalV_cm / 2.54;
+
+  document.getElementById('resH').textContent = `${finalH_cm.toFixed(1)} cm`;
+  document.getElementById('resHIn').textContent = `(${finalH_in.toFixed(2)} in) · Raw: ${Math.round(rawH_cm)} cm`;
+  document.getElementById('resV').textContent = `${finalV_cm.toFixed(1)} cm`;
+  document.getElementById('resVIn').textContent = `(${finalV_in.toFixed(2)} in) · Raw: ${Math.round(rawV_cm)} cm`;
+
+  // Update labels
+  document.getElementById('lblEvalDist').textContent = `${state.evalDistFt} ft (${distM.toFixed(1)} m)`;
+  document.getElementById('lblMaxRange').textContent = `${state.maxRangeFt} ft`;
+  document.getElementById('lblFreq').textContent = `${state.freqKHz.toFixed(1)} kHz`;
+  document.getElementById('lblBeamH').textContent = `${state.beamH.toFixed(1)}°`;
+  document.getElementById('lblBeamV').textContent = `${state.beamV.toFixed(1)}°`;
+  document.getElementById('lblVis').textContent = `${state.visibility}%`;
+  document.getElementById('lblTemp').textContent = `${state.tempC}°C (${speedOfSound.toFixed(1)} m/s)`;
+  document.getElementById('lblSpeed').textContent = `${state.speed.toFixed(1)} m/s`;
+
+  document.getElementById('topMode').textContent = presetProfiles[currentPreset].label;
+  document.getElementById('topToF').textContent = `${tof100Ms.toFixed(1)} ms`;
+
+  // Link budget SNR estimate at eval distance
+  const absorptionDbPerM = 0.015 * Math.pow(state.freqKHz / 20, 1.7);
+  const snr = Math.max(4.5, 42.0 - 20 * Math.log10(Math.max(1, distM)) - 2 * distM * absorptionDbPerM + (15 - state.beamH) * 0.45);
+  document.getElementById('lblSNR').textContent = `SNR: ${snr.toFixed(1)} dB`;
+
+  const noteEl = document.getElementById('optNote');
+  if (optimizeActive) {
+    noteEl.textContent = presetProfiles[currentPreset].optMsg;
+    noteEl.classList.add('visible');
+  } else {
+    noteEl.classList.remove('visible');
+  }
+}
+
+// Ray intersection helpers
+function castRay(ox, oy, dx, dy, maxDistPx) {
+  let closest = { dist: maxDistPx, x: ox + dx * maxDistPx, y: oy + dy * maxDistPx, hit: false, mat: null, nx: 0, ny: 0, dynamic: false };
+
+  // Check walls
+  for (const w of walls) {
+    const vx = w.x2 - w.x1, vy = w.y2 - w.y1;
+    const denom = dx * vy - dy * vx;
+    if (Math.abs(denom) < 1e-6) continue;
+    const t = ((w.x1 - ox) * vy - (w.y1 - oy) * vx) / denom;
+    const u = ((w.x1 - ox) * dy - (w.y1 - oy) * dx) / denom;
+    if (t > 2 && t < closest.dist && u >= 0 && u <= 1) {
+      const len = Math.hypot(vx, vy);
+      let nx = -vy / len, ny = vx / len;
+      if (nx * dx + ny * dy > 0) { nx = -nx; ny = -ny; }
+      closest = { dist: t, x: ox + dx * t, y: oy + dy * t, hit: true, mat: w.mat, nx, ny, dynamic: false };
+    }
+  }
+
+  // Check trees
+  for (const tr of trees) {
+    const fx = ox - tr.x, fy = oy - tr.y;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - tr.r * tr.r;
+    const disc = b * b - 4 * c;
+    if (disc >= 0) {
+      const t = (-b - Math.sqrt(disc)) / 2;
+      if (t > 2 && t < closest.dist) {
+        const hx = ox + dx * t, hy = oy + dy * t;
+        const nx = (hx - tr.x) / tr.r, ny = (hy - tr.y) / tr.r;
+        closest = { dist: t, x: hx, y: hy, hit: true, mat: 'tree', nx, ny, dynamic: false };
+      }
+    }
+  }
+
+  // Check dynamic targets
+  for (const d of dynamicTargets) {
+    const fx = ox - d.x, fy = oy - d.y;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - d.r * d.r;
+    const disc = b * b - 4 * c;
+    if (disc >= 0) {
+      const t = (-b - Math.sqrt(disc)) / 2;
+      if (t > 2 && t < closest.dist) {
+        const hx = ox + dx * t, hy = oy + dy * t;
+        closest = { dist: t, x: hx, y: hy, hit: true, mat: 'dynamic', nx: (hx - d.x) / d.r, ny: (hy - d.y) / d.r, dynamic: true };
+      }
+    }
+  }
+
+  return closest;
+}
+
+function addSplat(x, y, mat, isNLOS = false) {
+  const list = isNLOS ? nlosSplats : splats;
+  for (let i = list.length - 1; i >= Math.max(0, list.length - 120); i--) {
+    if (Math.hypot(list[i].x - x, list[i].y - y) < 6) {
+      list[i].alpha = Math.min(1, list[i].alpha + 0.15);
+      return;
+    }
+  }
+  list.push({ x, y, mat, alpha: isNLOS ? 0.55 : 0.85 });
+  if (list.length > 900) list.shift();
+}
+
+function stepSimulation() {
+  // Move dynamic targets
+  dynamicTargets.forEach(d => {
+    if (d.vx) {
+      d.x += d.vx;
+      if (d.x < d.minX || d.x > d.maxX) d.vx *= -1;
+    }
+    if (d.vy) {
+      d.y += d.vy;
+      if (d.y < d.minY || d.y > d.maxY) d.vy *= -1;
+    }
+  });
+
+  // Move robot along patrol waypoints
+  if (state.patrol && state.speed > 0) {
+    const wp = waypoints[robot.wpIndex];
+    const dx = wp.x - robot.x, dy = wp.y - robot.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 10) {
+      robot.wpIndex = (robot.wpIndex + 1) % waypoints.length;
+    } else {
+      const targetAng = Math.atan2(dy, dx);
+      let diff = targetAng - robot.angle;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      robot.angle += diff * 0.08;
+      robot.x += Math.cos(robot.angle) * state.speed * 0.85;
+      robot.y += Math.sin(robot.angle) * state.speed * 0.85;
+    }
+  }
+
+  // Cast acoustic + visual rays across cone
+  const maxPx = state.maxRangeFt * FT_TO_M * PPM;
+  const halfCone = (state.beamH * Math.PI / 180) / 2;
+  const numRays = 15;
+  echoPeaks = [];
+
+  for (let i = 0; i < numRays; i++) {
+    const frac = (i / (numRays - 1)) - 0.5;
+    const rayAng = robot.angle + frac * 2 * halfCone;
+    const dx = Math.cos(rayAng), dy = Math.sin(rayAng);
+    const hit = castRay(robot.x, robot.y, dx, dy, maxPx);
+
+    // Free-space cone carving removes stale NLOS splats along clear line of sight
+    if (state.carve) {
+      for (let j = nlosSplats.length - 1; j >= 0; j--) {
+        const s = nlosSplats[j];
+        const proj = (s.x - robot.x) * dx + (s.y - robot.y) * dy;
+        if (proj > 0 && proj < hit.dist - 6) {
+          const perp = Math.abs(-(s.x - robot.x) * dy + (s.y - robot.y) * dx);
+          if (perp < 5) nlosSplats.splice(j, 1);
+        }
+      }
+    }
+
+    if (hit.hit) {
+      echoPeaks.push({ distRatio: hit.dist / maxPx, dynamic: hit.dynamic, nlos: false });
+      if (hit.dynamic && state.doppler) {
+        // Filtered into 4D dynamic tracker rather than polluting static map
+      } else {
+        addSplat(hit.x, hit.y, hit.mat, false);
+      }
+
+      // Second-bounce NLOS around-corner tracing on specular surfaces (concrete, glass, metal)
+      if (state.nlos && !hit.dynamic && hit.mat !== 'tree') {
+        const dot = dx * hit.nx + dy * hit.ny;
+        const rdx = dx - 2 * dot * hit.nx;
+        const rdy = dy - 2 * dot * hit.ny;
+        const remDist = maxPx - hit.dist;
+        if (remDist > 25) {
+          const bounce = castRay(hit.x + hit.nx * 2, hit.y + hit.ny * 2, rdx, rdy, remDist);
+          if (bounce.hit && !bounce.dynamic) {
+            addSplat(bounce.x, bounce.y, bounce.mat, true);
+            echoPeaks.push({ distRatio: (hit.dist + bounce.dist) / maxPx, dynamic: false, nlos: true });
+          }
+        }
+      }
+    }
+  }
+
+  document.getElementById('topSplats').textContent = splats.length + nlosSplats.length;
+}
+
+function drawScene() {
+  simCanvas.width = simCanvas.clientWidth;
+  simCanvas.height = simCanvas.clientHeight;
+  ctx.clearRect(0, 0, simCanvas.width, simCanvas.height);
+
+  // Background ground
+  if (currentPreset === 'forest') {
+    ctx.fillStyle = '#0c1712';
+    ctx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+  } else {
+    // Outdoor parking lot asphalt
+    ctx.fillStyle = '#11161f';
+    ctx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+
+    // Parking stall lines
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.lineWidth = 1.5;
+    for (let x = 435; x <= 840; x += 55) {
+      ctx.beginPath(); ctx.moveTo(x, 75); ctx.lineTo(x, 140); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, 435); ctx.lineTo(x, 495); ctx.stroke();
+    }
+
+    // Building indoor floor
+    ctx.fillStyle = '#161f2e';
+    ctx.fillRect(70, 90, 290, 370);
+    ctx.fillStyle = 'rgba(148,163,184,0.35)';
+    ctx.font = '600 11px system-ui';
+    ctx.fillText('BUILDING INTERIOR', 85, 110);
+    ctx.fillText('OUTSIDE PARKING LOT (100 FT SPAN)', 490, 285);
+  }
+
+  // Draw walls
+  for (const w of walls) {
+    ctx.beginPath();
+    ctx.moveTo(w.x1, w.y1);
+    ctx.lineTo(w.x2, w.y2);
+    ctx.lineWidth = w.mat === 'glass' ? 3 : 4;
+    ctx.strokeStyle = w.mat === 'glass' ? '#22d3ee' : (w.mat === 'metal' ? '#64748b' : '#475569');
+    ctx.stroke();
+  }
+
+  // Draw trees (trunk + foliage canopy)
+  for (const tr of trees) {
+    ctx.beginPath();
+    ctx.arc(tr.x, tr.y, tr.canopy, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.14)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+    ctx.fillStyle = '#166534';
+    ctx.fill();
+    ctx.strokeStyle = '#4ade80';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Draw reconstructed 3DGS Splats
+  const matColors = {
+    concrete: '#38bdf8',
+    drywall: '#60a5fa',
+    glass: '#22d3ee',
+    metal: '#94a3b8',
+    tree: '#4ade80'
+  };
+
+  for (const s of splats) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = state.mat ? (matColors[s.mat] || '#38bdf8') : '#38bdf8';
+    ctx.globalAlpha = s.alpha;
+    ctx.fill();
+  }
+  for (const s of nlosSplats) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 3.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#a855f7';
+    ctx.globalAlpha = s.alpha;
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1.0;
+
+  // Draw dynamic targets
+  for (const d of dynamicTargets) {
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.fillStyle = state.doppler ? 'rgba(245, 158, 11, 0.25)' : 'rgba(239, 68, 68, 0.25)';
+    ctx.fill();
+    ctx.strokeStyle = state.doppler ? '#f59e0b' : '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fcd34d';
+    ctx.font = '10px system-ui';
+    ctx.fillText(state.doppler ? `${d.label} (4D Doppler)` : d.label, d.x - 20, d.y - d.r - 5);
+  }
+
+  // Draw smoke / fire hazards
+  for (const h of hazards) {
+    const grad = ctx.createRadialGradient(h.x, h.y, 5, h.x, h.y, h.r);
+    grad.addColorStop(0, h.fire ? 'rgba(239, 68, 68, 0.55)' : 'rgba(148, 163, 184, 0.45)');
+    grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draw Acoustic Cone & Target Evaluation Distance Arc
+  const maxPx = state.maxRangeFt * FT_TO_M * PPM;
+  const evalPx = state.evalDistFt * FT_TO_M * PPM;
+  const halfCone = (state.beamH * Math.PI / 180) / 2;
+
+  ctx.beginPath();
+  ctx.moveTo(robot.x, robot.y);
+  ctx.arc(robot.x, robot.y, maxPx, robot.angle - halfCone, robot.angle + halfCone);
+  ctx.closePath();
+  ctx.fillStyle = state.visibility < 25 ? 'rgba(168, 85, 247, 0.14)' : 'rgba(56, 189, 248, 0.11)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Dashed green evaluation arc
+  ctx.beginPath();
+  ctx.arc(robot.x, robot.y, evalPx, robot.angle - halfCone, robot.angle + halfCone);
+  ctx.strokeStyle = '#22c55e';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Darkness overlay if visibility is low
+  if (state.visibility < 95) {
+    const darkAlpha = ((100 - state.visibility) / 100) * 0.72;
+    ctx.fillStyle = `rgba(5, 8, 14, ${darkAlpha})`;
+    ctx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+  }
+
+  // Draw Robot
+  ctx.save();
+  ctx.translate(robot.x, robot.y);
+  ctx.rotate(robot.angle);
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(12, 0);
+  ctx.lineTo(-5, -6);
+  ctx.lineTo(-5, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWaveform() {
+  const w = waveCanvas.width, h = waveCanvas.height;
+  wctx.clearRect(0, 0, w, h);
+
+  // Grid line
+  wctx.strokeStyle = '#1e293b';
+  wctx.beginPath(); wctx.moveTo(0, h / 2); wctx.lineTo(w, h / 2); wctx.stroke();
+
+  // Noise floor + TX chirp + matched-filter echo spikes
+  wctx.beginPath();
+  wctx.strokeStyle = '#38bdf8';
+  wctx.lineWidth = 1.4;
+  for (let x = 0; x < w; x++) {
+    const normX = x / w;
+    let amp = (Math.random() - 0.5) * 6;
+    // TX pulse at start
+    if (normX < 0.08) {
+      amp += Math.sin(x * 1.8) * 24 * (1 - normX / 0.08);
+    }
+    // Echo peaks
+    for (const p of echoPeaks) {
+      const px = 0.1 + p.distRatio * 0.85;
+      const d = Math.abs(normX - px);
+      if (d < 0.025) {
+        const gain = (p.nlos ? 14 : 26) * (1 - p.distRatio * 0.45);
+        amp += Math.cos((normX - px) * 260) * gain * Math.exp(-(d * d) / 0.00012);
+      }
+    }
+    const y = h / 2 - amp;
+    if (x === 0) wctx.moveTo(x, y);
+    else wctx.lineTo(x, y);
+  }
+  wctx.stroke();
+}
+
+// Event Listeners
+document.getElementById('optRadial').addEventListener('click', () => {
+  optimizeActive = !optimizeActive;
+  document.getElementById('optRadial').classList.toggle('active', optimizeActive);
+  applyPreset(currentPreset);
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+});
+
+const sliderMap = [
+  ['evalDist', 'evalDistFt', parseFloat],
+  ['maxRange', 'maxRangeFt', parseFloat],
+  ['freq', 'freqKHz', parseFloat],
+  ['beamH', 'beamH', parseFloat],
+  ['beamV', 'beamV', parseFloat],
+  ['visibility', 'visibility', parseFloat],
+  ['temp', 'tempC', parseFloat],
+  ['speed', 'speed', parseFloat]
+];
+
+sliderMap.forEach(([id, key, parser]) => {
+  document.getElementById(id).addEventListener('input', e => {
+    state[key] = parser(e.target.value);
+    updateMetrics();
+  });
+});
+
+document.getElementById('camMode').addEventListener('change', e => {
+  state.camMode = e.target.value;
+  updateMetrics();
+});
+
+[
+  ['chkCarve', 'carve'],
+  ['chkComp', 'comp'],
+  ['chkNLOS', 'nlos'],
+  ['chkDoppler', 'doppler'],
+  ['chkMat', 'mat'],
+  ['chkPatrol', 'patrol']
+].forEach(([id, key]) => {
+  document.getElementById(id).addEventListener('change', e => {
+    state[key] = e.target.checked;
+    updateMetrics();
+  });
+});
+
+document.getElementById('btnResetMap').addEventListener('click', () => {
+  splats = [];
+  nlosSplats = [];
+});
+
+document.getElementById('btnExportCSV').addEventListener('click', () => {
+  const rows = [
+    ['Preset', 'Optimize_HV', 'Eval_Dist_ft', 'Freq_kHz', 'BeamH_deg', 'BeamV_deg', 'Camera', 'Visibility_pct', 'Temp_C', 'Final_H_Res', 'Final_V_Res', 'ToF_100ft', 'Active_Splats'],
+    [
+      currentPreset,
+      optimizeActive,
+      state.evalDistFt,
+      state.freqKHz,
+      state.beamH,
+      state.beamV,
+      state.camMode,
+      state.visibility,
+      state.tempC,
+      document.getElementById('resH').textContent,
+      document.getElementById('resV').textContent,
+      document.getElementById('topToF').textContent,
+      splats.length + nlosSplats.length
+    ]
+  ];
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `3dgs_acoustic_benchmark_${currentPreset}.csv`;
+  a.click();
+});
+
+// Interactive mouse & keyboard steering
+simCanvas.addEventListener('click', e => {
+  const rect = simCanvas.getBoundingClientRect();
+  const tx = e.clientX - rect.left;
+  const ty = e.clientY - rect.top;
+  robot.angle = Math.atan2(ty - robot.y, tx - robot.x);
+  robot.x = tx;
+  robot.y = ty;
+  state.patrol = false;
+  document.getElementById('chkPatrol').checked = false;
+});
+
+window.addEventListener('keydown', e => {
+  const step = 8;
+  if (e.key === 'ArrowUp' || e.key === 'w') { robot.x += Math.cos(robot.angle) * step; robot.y += Math.sin(robot.angle) * step; }
+  if (e.key === 'ArrowDown' || e.key === 's') { robot.x -= Math.cos(robot.angle) * step; robot.y -= Math.sin(robot.angle) * step; }
+  if (e.key === 'ArrowLeft' || e.key === 'a') { robot.angle -= 0.14; }
+  if (e.key === 'ArrowRight' || e.key === 'd') { robot.angle += 0.14; }
+});
+
+// Initialize & Loop
+applyPreset('daylight');
+function loop() {
+  stepSimulation();
+  drawScene();
+  drawWaveform();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

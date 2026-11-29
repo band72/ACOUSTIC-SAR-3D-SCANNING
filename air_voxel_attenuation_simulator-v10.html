@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Air Voxel Acoustic Attenuation Simulator v10 (ISO 9613-1 • Max Range Optimizer)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #070b14;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+  }
+  #sidebar {
+    width: 345px;
+    min-width: 345px;
+    background: #0d1322;
+    border-right: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 14px;
+    gap: 12px;
+  }
+  #sidebar::-webkit-scrollbar { width: 6px; }
+  #sidebar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  .header-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.2px;
+  }
+  .header-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .metric-card {
+    background: #131c31;
+    border: 1px solid #1e293b;
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .metric-label {
+    font-size: 10px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .metric-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: #38bdf8;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-val.orange { color: #fb923c; }
+  .metric-val.green { color: #34d399; }
+  .metric-val.red { color: #f87171; }
+  .section {
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #cbd5e1;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .preset-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .preset-btn {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .preset-btn:hover { background: #283548; border-color: #38bdf8; }
+  .preset-btn.danger:hover { border-color: #f87171; color: #fca5a5; }
+  .opt-btn {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(56, 189, 248, 0.2));
+    color: #6ee7b7;
+    border: 1px solid #10b981;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
+  }
+  .opt-btn:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(56, 189, 248, 0.32));
+    border-color: #34d399;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);
+  }
+  .opt-result {
+    font-size: 10.5px;
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 5px;
+    padding: 5px 8px;
+    line-height: 1.35;
+    display: none;
+  }
+  .opt-result.visible { display: block; }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #cbd5e1;
+  }
+  .control-val {
+    font-weight: 700;
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+  }
+  .control-val.highlight { color: #fb923c; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+    height: 4px;
+    background: #1e293b;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  #main-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+  }
+  #canvas-container {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background: radial-gradient(circle at 50% 45%, #0f172a 0%, #050811 100%);
+  }
+  #simCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #simCanvas:active { cursor: grabbing; }
+  .overlay-legend {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(13, 19, 34, 0.86);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 11px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+  .legend-title { font-weight: 700; color: #f8fafc; margin-bottom: 5px; }
+  .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; color: #cbd5e1; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .phase-pill {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(13, 19, 34, 0.9);
+    border: 1px solid #334155;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #38bdf8;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .phase-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 8px #38bdf8;
+  }
+  #chart-panel {
+    height: 185px;
+    min-height: 185px;
+    background: #0b101d;
+    border-top: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 14px 6px 14px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    margin-bottom: 4px;
+  }
+  .chart-title { font-weight: 700; color: #e2e8f0; }
+  .chart-status { font-weight: 600; color: #fb923c; font-variant-numeric: tabular-nums; }
+  #chartCanvas {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div>
+    <div class="header-title">Air Voxel Attenuation Simulator v10</div>
+    <div class="header-sub">ISO 9613-1 Round-Trip Wave &amp; Max Range Optimizer</div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-label">Round-Trip Path</div>
+      <div class="metric-val" id="m-roundtrip">200.0 ft (61.0 m)</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Round-Trip ToF</div>
+      <div class="metric-val" id="m-tof">177.6 ms</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Air Attenuation (ISO)</div>
+      <div class="metric-val orange" id="m-atten">0.58 dB/m</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Return Energy @ 0 ft</div>
+      <div class="metric-val green" id="m-return">0.023% (-36.4 dB)</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Environment Presets &amp; Solver</div>
+    <div class="preset-row">
+      <button class="preset-btn" onclick="applyPreset('lab')">Clear Lab (20°C)</button>
+      <button class="preset-btn" onclick="applyPreset('humid')">Humid Lot (30°C)</button>
+      <button class="preset-btn" onclick="applyPreset('smoke')">Hot Smoke Plume</button>
+      <button class="preset-btn danger" onclick="applyPreset('zero')">Extreme Loss (0%)</button>
+    </div>
+    <button class="opt-btn" id="btnOptimizeMaxRange" onclick="optimizeMaxDistance()">
+      <span>⚡ Optimize Max Distance</span>
+    </button>
+    <div class="opt-result" id="optResultNote"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Range &amp; Acoustic Geometry</div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Target Wall Distance (1-Way)</span>
+        <span class="control-val highlight" id="v-targetDist">100 ft (30.5 m)</span>
+      </div>
+      <input type="range" id="s-targetDist" min="10" max="200" step="1" value="100">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Wall Reflectivity</span>
+        <span class="control-val" id="v-wallRefl">85%</span>
+      </div>
+      <input type="range" id="s-wallRefl" min="10" max="100" step="1" value="85">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Beam Cone Angle</span>
+        <span class="control-val" id="v-beamAngle">14°</span>
+      </div>
+      <input type="range" id="s-beamAngle" min="6" max="30" step="1" value="14">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Atmospheric &amp; Signal Physics</div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Chirp Carrier Frequency</span>
+        <span class="control-val" id="v-freq">22 kHz</span>
+      </div>
+      <input type="range" id="s-freq" min="12" max="45" step="1" value="22">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Relative Humidity</span>
+        <span class="control-val" id="v-humidity">45%</span>
+      </div>
+      <input type="range" id="s-humidity" min="5" max="98" step="1" value="45">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Ambient Temperature</span>
+        <span class="control-val" id="v-temp">20°C (343.2 m/s)</span>
+      </div>
+      <input type="range" id="s-temp" min="-10" max="85" step="1" value="20">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Smoke / Particulate Density</span>
+        <span class="control-val" id="v-smoke">0%</span>
+      </div>
+      <input type="range" id="s-smoke" min="0" max="100" step="1" value="0">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Voxel Vibration &amp; Thermal Glow</div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Voxel Vibration Amplitude</span>
+        <span class="control-val" id="v-vibAmp">1.0x</span>
+      </div>
+      <input type="range" id="s-vibAmp" min="0.2" max="2.5" step="0.1" value="1.0">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Orange Thermal Decay (τ)</span>
+        <span class="control-val" id="v-decayTau">0.75 s</span>
+      </div>
+      <input type="range" id="s-decayTau" min="0.15" max="2.0" step="0.05" value="0.75">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Wave Slow-Motion Speed</span>
+        <span class="control-val" id="v-simSpeed">1.0x</span>
+      </div>
+      <input type="range" id="s-simSpeed" min="0.2" max="2.0" step="0.1" value="1.0">
+    </div>
+  </div>
+</div>
+
+<div id="main-area">
+  <div id="canvas-container">
+    <canvas id="simCanvas"></canvas>
+    <div class="overlay-legend">
+      <div class="legend-title">Air Voxel Energy State (Drag to Orbit • Scroll to Zoom)</div>
+      <div class="legend-item"><span class="dot" style="background:#38bdf8; box-shadow:0 0 6px #38bdf8;"></span>Quiescent Air Voxel (Baseline Medium)</div>
+      <div class="legend-item"><span class="dot" style="background:#ff7a12; box-shadow:0 0 8px #ff7a12;"></span>Active Energy Absorption (Temporary Orangish Glow)</div>
+      <div class="legend-item"><span class="dot" style="background:#334155;"></span>Inactive Air Beyond Target Wall</div>
+    </div>
+    <div class="phase-pill" id="phasePill">
+      <span class="phase-dot" id="phaseDot"></span>
+      <span id="phaseText">OUTBOUND PULSE: 0 → 100 ft</span>
+    </div>
+  </div>
+
+  <div id="chart-panel">
+    <div class="chart-header">
+      <span class="chart-title" id="chartTitle">Round-Trip Acoustic Energy Decay (0 → 200 ft) — Outbound + Wall Bounce + Return</span>
+      <span class="chart-status" id="chartStatus">Active Orange Voxels: 0.0%</span>
+    </div>
+    <canvas id="chartCanvas"></canvas>
+  </div>
+</div>
+
+<script>
+const simCanvas = document.getElementById('simCanvas');
+const simCtx = simCanvas.getContext('2d');
+const chartCanvas = document.getElementById('chartCanvas');
+const chartCtx = chartCanvas.getContext('2d');
+
+// Matched-filter LFM chirp receiver detection floor (-55 dB dynamic range)
+const NOISE_FLOOR_ENERGY = Math.pow(10, -55 / 10);
+const MAX_RANGE_LIMIT_FT = 200;
+
+const state = {
+  targetDistFt: 100,
+  wallRefl: 0.85,
+  beamAngle: 14,
+  freqKhz: 22,
+  humidity: 45,
+  tempC: 20,
+  smoke: 0,
+  vibAmp: 1.0,
+  decayTau: 0.75,
+  simSpeed: 1.0,
+  yaw: 0.36,
+  pitch: 0.22,
+  zoom: 1.0,
+  pulseCycle: 0, // 0 to 1 for full round trip
+  wallFlash: 0,
+  zeroDotTimer: 0,
+  zeroDotDistFt: null,
+  zeroDotTriggeredThisCycle: false
+};
+
+// Build 3D conical voxel lattice from 0 to 200 ft
+const voxels = [];
+const NUM_SLICES = 40;
+for (let s = 1; s <= NUM_SLICES; s++) {
+  const frac = s / NUM_SLICES; // 0..1 of 200 ft max scale
+  const distFt = frac * MAX_RANGE_LIMIT_FT;
+  const rings = frac < 0.25 ? 1 : (frac < 0.6 ? 2 : 3);
+  // Center voxel
+  voxels.push({
+    distFt,
+    nx: 0,
+    ny: 0,
+    radialFrac: 0,
+    angle: 0,
+    energy: 0,
+    vibPhase: Math.random() * Math.PI * 2,
+    dispX: 0,
+    dispY: 0,
+    dispZ: 0
+  });
+  for (let r = 1; r <= rings; r++) {
+    const rFrac = r / rings;
+    const count = r * 6;
+    for (let k = 0; k < count; k++) {
+      const ang = (k / count) * Math.PI * 2 + s * 0.21;
+      voxels.push({
+        distFt,
+        nx: Math.cos(ang) * rFrac,
+        ny: Math.sin(ang) * rFrac,
+        radialFrac: rFrac,
+        angle: ang,
+        energy: 0,
+        vibPhase: Math.random() * Math.PI * 2,
+        dispX: 0,
+        dispY: 0,
+        dispZ: 0
+      });
+    }
+  }
+}
+
+function hideOptNote() {
+  const note = document.getElementById('optResultNote');
+  if (note) note.classList.remove('visible');
+}
+
+function bindSlider(id, key, scale) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    state[key] = parseFloat(el.value) * scale;
+    state.zeroDotTriggeredThisCycle = false;
+    hideOptNote();
+    updateUI();
+  });
+}
+
+bindSlider('s-targetDist', 'targetDistFt', 1);
+bindSlider('s-wallRefl', 'wallRefl', 0.01);
+bindSlider('s-beamAngle', 'beamAngle', 1);
+bindSlider('s-freq', 'freqKhz', 1);
+bindSlider('s-humidity', 'humidity', 1);
+bindSlider('s-temp', 'tempC', 1);
+bindSlider('s-smoke', 'smoke', 1);
+bindSlider('s-vibAmp', 'vibAmp', 1);
+bindSlider('s-decayTau', 'decayTau', 1);
+bindSlider('s-simSpeed', 'simSpeed', 1);
+
+function applyPreset(name) {
+  if (name === 'lab') {
+    setValues(100, 85, 14, 22, 45, 20, 0);
+  } else if (name === 'humid') {
+    setValues(85, 80, 16, 25, 88, 30, 10);
+  } else if (name === 'smoke') {
+    setValues(70, 65, 18, 28, 35, 65, 65);
+  } else if (name === 'zero') {
+    setValues(100, 50, 20, 44, 15, 55, 95);
+  }
+  state.zeroDotTriggeredThisCycle = false;
+  hideOptNote();
+  updateUI();
+}
+
+function setValues(dist, refl, angle, freq, hum, temp, smoke) {
+  document.getElementById('s-targetDist').value = dist;
+  document.getElementById('s-wallRefl').value = refl;
+  document.getElementById('s-beamAngle').value = angle;
+  document.getElementById('s-freq').value = freq;
+  document.getElementById('s-humidity').value = hum;
+  document.getElementById('s-temp').value = temp;
+  document.getElementById('s-smoke').value = smoke;
+
+  state.targetDistFt = dist;
+  state.wallRefl = refl / 100;
+  state.beamAngle = angle;
+  state.freqKhz = freq;
+  state.humidity = hum;
+  state.tempC = temp;
+  state.smoke = smoke;
+}
+
+// ISO 9613-1 pure-tone atmospheric sound absorption in dB/m at 1 atm (101.325 kPa)
+function computeIso9613AlphaAir(freqHz, tempC, relHumPct) {
+  const T0 = 293.15;   // Reference air temperature (20 °C) in K
+  const T01 = 273.16;  // Triple-point isotherm temperature in K
+  const T = 273.15 + tempC;
+  const paOverPr = 1.0; // Standard 1 atm ambient pressure
+
+  // Saturation vapor pressure ratio (psat / pr)
+  const C = -6.8346 * Math.pow(T01 / T, 1.261) + 4.6151;
+  const psatOverPr = Math.pow(10, C);
+
+  // Molar concentration of water vapor h (%)
+  const h = relHumPct * psatOverPr / paOverPr;
+
+  // Oxygen and nitrogen relaxation frequencies (Hz)
+  const frO = paOverPr * (24 + 4.04e4 * h * ((0.02 + h) / (0.391 + h)));
+  const frN = paOverPr * Math.pow(T / T0, -0.5) * (9 + 280 * h * Math.exp(-4.170 * (Math.pow(T / T0, -1 / 3) - 1)));
+
+  // Classical + rotational + O2/N2 vibrational relaxation attenuation (dB/m)
+  const f2 = freqHz * freqHz;
+  const termClassical = 1.84e-11 * (1 / paOverPr) * Math.pow(T / T0, 0.5);
+  const termO2 = (0.01275 * Math.exp(-2239.1 / T)) / (frO + f2 / frO);
+  const termN2 = (0.1068 * Math.exp(-3352.0 / T)) / (frN + f2 / frN);
+
+  return 8.686 * f2 * (termClassical + Math.pow(T / T0, -2.5) * (termO2 + termN2));
+}
+
+function evaluateRoundTripReturn(distFt, freqKhz, beamAngle, wallRefl, tempC, humidity, smoke) {
+  const alphaAir = computeIso9613AlphaAir(freqKhz * 1000, tempC, humidity);
+  const alphaSmoke = (smoke / 100) * (0.045 * freqKhz);
+  const alphaDbPerM = alphaAir + alphaSmoke;
+  const spreadCoeff = 0.0045 * (beamAngle / 14);
+  const roundTripFt = distFt * 2;
+  const roundTripM = roundTripFt * 0.3048;
+  const dbLoss = alphaDbPerM * roundTripM;
+  const e = (Math.pow(10, -dbLoss / 10) / (1 + spreadCoeff * roundTripFt)) * wallRefl;
+  return { e, alphaDbPerM };
+}
+
+// Optimize acoustic parameters (lowest attenuation frequency & tightest beam angle) and solve max detectable 1-way range
+function optimizeMaxDistance() {
+  // 1. Optimize controllable transducer settings for maximum range in current environment:
+  //    - Minimum chirp carrier frequency (12 kHz) minimizes ISO 9613-1 f^2 & smoke absorption
+  //    - Tightest phased-array beam cone angle (6 deg) minimizes geometric spreading loss
+  const optFreqKhz = 12;
+  const optBeamAngle = 6;
+
+  state.freqKhz = optFreqKhz;
+  state.beamAngle = optBeamAngle;
+  document.getElementById('s-freq').value = optFreqKhz;
+  document.getElementById('s-beamAngle').value = optBeamAngle;
+
+  // 2. Binary search for maximum 1-way distance in [10, 200] ft where round-trip return energy stays above the -55 dB noise floor (with a 1.05x detection margin)
+  const targetThreshold = NOISE_FLOOR_ENERGY * 1.05;
+  let lo = 10;
+  let hi = MAX_RANGE_LIMIT_FT;
+  let bestDist = 10;
+
+  // Check if even 10 ft is below threshold
+  const minCheck = evaluateRoundTripReturn(lo, optFreqKhz, optBeamAngle, state.wallRefl, state.tempC, state.humidity, state.smoke);
+  if (minCheck.e > targetThreshold) {
+    for (let iter = 0; iter < 30; iter++) {
+      const mid = (lo + hi) * 0.5;
+      const res = evaluateRoundTripReturn(mid, optFreqKhz, optBeamAngle, state.wallRefl, state.tempC, state.humidity, state.smoke);
+      if (res.e >= targetThreshold) {
+        bestDist = mid;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+  }
+
+  const solvedDistFt = Math.max(10, Math.min(MAX_RANGE_LIMIT_FT, Math.floor(bestDist)));
+  state.targetDistFt = solvedDistFt;
+  document.getElementById('s-targetDist').value = solvedDistFt;
+  state.zeroDotTriggeredThisCycle = false;
+
+  updateUI();
+
+  const finalCheck = evaluateRoundTripReturn(solvedDistFt, optFreqKhz, optBeamAngle, state.wallRefl, state.tempC, state.humidity, state.smoke);
+  const retDb = finalCheck.e > NOISE_FLOOR_ENERGY ? (10 * Math.log10(finalCheck.e)).toFixed(1) : '<-55.0';
+  const noteEl = document.getElementById('optResultNote');
+  const cappedMsg = solvedDistFt === MAX_RANGE_LIMIT_FT ? ' (Sim Ceiling)' : '';
+  noteEl.textContent = `Max 1-Way Range: ${solvedDistFt} ft${cappedMsg} (${solvedDistFt * 2} ft round-trip @ ${retDb} dB) using 12 kHz & 6° beam (${finalCheck.alphaDbPerM.toFixed(2)} dB/m).`;
+  noteEl.classList.add('visible');
+}
+
+function computePhysics() {
+  const c = 331.3 * Math.sqrt(1 + state.tempC / 273.15); // m/s
+  const targetM = state.targetDistFt * 0.3048;
+  const roundTripFt = state.targetDistFt * 2;
+  const roundTripM = targetM * 2;
+  const tofMs = (roundTripM / c) * 1000;
+
+  // ISO 9613-1 atmospheric absorption + particulate/smoke scattering in dB/m
+  const freqHz = state.freqKhz * 1000;
+  const alphaAir = computeIso9613AlphaAir(freqHz, state.tempC, state.humidity);
+  const alphaSmoke = (state.smoke / 100) * (0.045 * state.freqKhz);
+  const alphaDbPerM = alphaAir + alphaSmoke;
+
+  // Energy fraction along round-trip path s in [0, roundTripFt]
+  // Combines atmospheric voxel absorption + phased-array beam spreading + wall reflection at midpoint
+  const spreadCoeff = 0.0045 * (state.beamAngle / 14);
+  const energyAtPathFt = (sFt) => {
+    const sM = sFt * 0.3048;
+    const dbLoss = alphaDbPerM * sM;
+    let e = Math.pow(10, -dbLoss / 10) / (1 + spreadCoeff * sFt);
+    if (sFt > state.targetDistFt) {
+      e *= state.wallRefl;
+    }
+    // Matched-filter LFM chirp receiver thermal noise floor (-55 dB)
+    if (e <= NOISE_FLOOR_ENERGY) return 0;
+    return Math.min(1, e);
+  };
+
+  const retEnergy = energyAtPathFt(roundTripFt);
+  const retDb = retEnergy > 0 ? (10 * Math.log10(retEnergy)).toFixed(1) : '-∞';
+
+  return { c, targetM, roundTripFt, roundTripM, tofMs, alphaAir, alphaDbPerM, energyAtPathFt, retEnergy, retDb };
+}
+
+function formatEnergyPct(e) {
+  const pct = e * 100;
+  if (pct >= 10) return `${pct.toFixed(1)}%`;
+  if (pct >= 1) return `${pct.toFixed(2)}%`;
+  return `${pct.toFixed(3)}%`;
+}
+
+function updateUI() {
+  const phys = computePhysics();
+  document.getElementById('v-targetDist').textContent = `${state.targetDistFt} ft (${phys.targetM.toFixed(1)} m)`;
+  document.getElementById('v-wallRefl').textContent = `${Math.round(state.wallRefl * 100)}%`;
+  document.getElementById('v-beamAngle').textContent = `${state.beamAngle}°`;
+  document.getElementById('v-freq').textContent = `${state.freqKhz} kHz`;
+  document.getElementById('v-humidity').textContent = `${state.humidity}%`;
+  document.getElementById('v-temp').textContent = `${state.tempC}°C (${phys.c.toFixed(1)} m/s)`;
+  document.getElementById('v-smoke').textContent = `${state.smoke}%`;
+  document.getElementById('v-vibAmp').textContent = `${state.vibAmp.toFixed(1)}x`;
+  document.getElementById('v-decayTau').textContent = `${state.decayTau.toFixed(2)} s`;
+  document.getElementById('v-simSpeed').textContent = `${state.simSpeed.toFixed(1)}x`;
+
+  document.getElementById('m-roundtrip').textContent = `${phys.roundTripFt.toFixed(0)} ft (${phys.roundTripM.toFixed(1)} m)`;
+  document.getElementById('m-tof').textContent = `${phys.tofMs.toFixed(1)} ms`;
+  document.getElementById('m-atten').textContent = `${phys.alphaDbPerM.toFixed(2)} dB/m`;
+
+  const retEl = document.getElementById('m-return');
+  if (phys.retEnergy <= 0) {
+    retEl.textContent = `0.0% (Extinct)`;
+    retEl.className = 'metric-val red';
+  } else {
+    retEl.textContent = `${formatEnergyPct(phys.retEnergy)} (${phys.retDb} dB)`;
+    retEl.className = 'metric-val green';
+  }
+
+  document.getElementById('chartTitle').textContent =
+    `Round-Trip Acoustic Energy Decay (0 → ${phys.roundTripFt.toFixed(0)} ft) — Outbound + Wall Bounce + Return`;
+}
+
+// Mouse orbit & zoom
+let isDragging = false;
+let lastX = 0, lastY = 0;
+simCanvas.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+window.addEventListener('mouseup', () => isDragging = false);
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  state.yaw += dx * 0.006;
+  state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch + dy * 0.006));
+});
+simCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  state.zoom = Math.max(0.45, Math.min(2.2, state.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+}, { passive: false });
+
+function resizeCanvases() {
+  const dpr = window.devicePixelRatio || 1;
+  const cRect = simCanvas.parentElement.getBoundingClientRect();
+  simCanvas.width = cRect.width * dpr;
+  simCanvas.height = cRect.height * dpr;
+  simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const chRect = chartCanvas.getBoundingClientRect();
+  chartCanvas.width = chRect.width * dpr;
+  chartCanvas.height = chRect.height * dpr;
+  chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvases);
+
+function project3D(x, y, z, w, h) {
+  // Dynamically center scene around midpoint of active target distance
+  const centerZ = Math.max(50, state.targetDistFt * 0.5);
+  const cz = z - centerZ;
+  const cosY = Math.cos(state.yaw), sinY = Math.sin(state.yaw);
+  const cosP = Math.cos(state.pitch), sinP = Math.sin(state.pitch);
+
+  // Rotate around Y (yaw)
+  const rx = x * cosY - cz * sinY;
+  const rz1 = x * sinY + cz * cosY;
+
+  // Rotate around X (pitch)
+  const ry = y * cosP - rz1 * sinP;
+  const rz = y * sinP + rz1 * cosP;
+
+  const autoScale = 100 / Math.max(100, state.targetDistFt * 0.85);
+  const fov = 560 * state.zoom * autoScale;
+  const dist = 165 + rz;
+  const scale = fov / Math.max(25, dist);
+  return {
+    sx: w * 0.5 + rx * scale,
+    sy: h * 0.52 - ry * scale,
+    scale,
+    depth: rz
+  };
+}
+
+let lastTime = performance.now();
+
+function animate(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  const phys = computePhysics();
+  const prevCycle = state.pulseCycle;
+  const cycleSpeed = 0.34 * state.simSpeed * (100 / Math.max(25, state.targetDistFt * 0.75 + 25));
+  state.pulseCycle += dt * cycleSpeed;
+  if (state.pulseCycle >= 1.0) {
+    state.pulseCycle -= 1.0;
+    state.zeroDotTriggeredThisCycle = false;
+  }
+
+  // Wall impact flash at midpoint (0.5)
+  if (prevCycle < 0.5 && state.pulseCycle >= 0.5) {
+    const wallE = phys.energyAtPathFt(state.targetDistFt);
+    if (wallE > 0) state.wallFlash = 1.0;
+  }
+  state.wallFlash = Math.max(0, state.wallFlash - dt * 2.5);
+
+  // Determine current pulse position along round trip [0, 2*targetDistFt]
+  const currentPathFt = state.pulseCycle * phys.roundTripFt;
+  const isOutbound = state.pulseCycle <= 0.5;
+  const wavePosFt = isOutbound
+    ? (state.pulseCycle * 2) * state.targetDistFt
+    : (1 - (state.pulseCycle - 0.5) * 2) * state.targetDistFt;
+  const currentPulseEnergy = phys.energyAtPathFt(currentPathFt);
+
+  // Check if energized orange trace just hit zero energy remaining
+  if (currentPulseEnergy <= 0 && !state.zeroDotTriggeredThisCycle) {
+    // Find exact extinction distance along path
+    let extFt = currentPathFt;
+    for (let s = 0; s <= phys.roundTripFt; s += 0.5) {
+      if (phys.energyAtPathFt(s) <= 0) {
+        extFt = s;
+        break;
+      }
+    }
+    state.zeroDotDistFt = extFt;
+    state.zeroDotTimer = 2.0;
+    state.zeroDotTriggeredThisCycle = true;
+  }
+  if (state.zeroDotTimer > 0) {
+    state.zeroDotTimer = Math.max(0, state.zeroDotTimer - dt);
+  }
+
+  // Update phase pill
+  const phaseText = document.getElementById('phaseText');
+  const phaseDot = document.getElementById('phaseDot');
+  if (currentPulseEnergy <= 0) {
+    phaseText.textContent = `SIGNAL EXTINCT (<-55 dB FLOOR) @ ${state.zeroDotDistFt ? state.zeroDotDistFt.toFixed(0) : currentPathFt.toFixed(0)} ft`;
+    phaseDot.style.background = '#f87171';
+    phaseDot.style.boxShadow = '0 0 8px #f87171';
+    phaseText.style.color = '#f87171';
+  } else if (isOutbound) {
+    phaseText.textContent = `OUTBOUND PULSE: ${wavePosFt.toFixed(0)} / ${state.targetDistFt} ft (${formatEnergyPct(currentPulseEnergy)})`;
+    phaseDot.style.background = '#38bdf8';
+    phaseDot.style.boxShadow = '0 0 8px #38bdf8';
+    phaseText.style.color = '#38bdf8';
+  } else {
+    phaseText.textContent = `RETURN ECHO: ${wavePosFt.toFixed(0)} → 0 ft (${formatEnergyPct(currentPulseEnergy)})`;
+    phaseDot.style.background = '#ff7a12';
+    phaseDot.style.boxShadow = '0 0 8px #ff7a12';
+    phaseText.style.color = '#fb923c';
+  }
+
+  // Update voxels
+  const decayRate = dt / state.decayTau;
+  const coneTan = Math.tan((state.beamAngle * Math.PI / 180) * 0.5);
+  let activeOrangeCount = 0;
+  let activeTotal = 0;
+
+  for (let i = 0; i < voxels.length; i++) {
+    const v = voxels[i];
+    if (v.distFt > state.targetDistFt) {
+      v.energy = 0;
+      v.dispX = v.dispY = v.dispZ = 0;
+      continue;
+    }
+    activeTotal++;
+
+    // Distance from passing wavefront
+    const dWave = Math.abs(v.distFt - wavePosFt);
+    if (dWave < 6.5 && currentPulseEnergy > 0) {
+      const dbAboveFloor = Math.max(0, 10 * Math.log10(currentPulseEnergy / NOISE_FLOOR_ENERGY));
+      const visualExcitation = Math.pow(dbAboveFloor / 55, 0.72);
+      const hitStrength = (1 - dWave / 6.5) * visualExcitation * (0.45 + 0.55 * Math.min(1, phys.alphaDbPerM * 0.65));
+      v.energy = Math.min(1.0, Math.max(v.energy, hitStrength * 1.35));
+    } else {
+      v.energy = Math.max(0, v.energy - decayRate);
+    }
+
+    if (v.energy > 0.08) activeOrangeCount++;
+
+    // Spring-damper physical vibration when energized
+    v.vibPhase += dt * (28 + state.freqKhz * 0.6) * state.simSpeed;
+    const amp = v.energy * 1.65 * state.vibAmp;
+    v.dispZ = Math.sin(v.vibPhase) * amp * 1.3;
+    v.dispX = Math.cos(v.vibPhase * 0.9) * amp * 0.7;
+    v.dispY = Math.sin(v.vibPhase * 1.1) * amp * 0.7;
+  }
+
+  const activePct = activeTotal > 0 ? (activeOrangeCount / activeTotal) * 100 : 0;
+  document.getElementById('chartStatus').textContent =
+    state.zeroDotTimer > 0
+      ? `ZERO ENERGY MARKER: ${state.zeroDotTimer.toFixed(1)}s left (@ ${state.zeroDotDistFt.toFixed(0)} ft)  |  Orange Voxels: ${activePct.toFixed(1)}%`
+      : `Temporary Orange Voxels: ${activePct.toFixed(1)}%`;
+
+  render3DScene(now, coneTan, wavePosFt, isOutbound, currentPulseEnergy);
+  renderDecayChart(phys, currentPathFt);
+
+  requestAnimationFrame(animate);
+}
+
+function render3DScene(now, coneTan, wavePosFt, isOutbound, currentPulseEnergy) {
+  const w = simCanvas.clientWidth;
+  const h = simCanvas.clientHeight;
+  simCtx.clearRect(0, 0, w, h);
+
+  const gridMaxZ = Math.max(100, Math.ceil(state.targetDistFt / 10) * 10);
+
+  // Subtle 3D floor grid from 0 to active max distance
+  simCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  simCtx.lineWidth = 1;
+  const floorY = -26;
+  for (let z = 0; z <= gridMaxZ; z += 10) {
+    const p1 = project3D(-32, floorY, z, w, h);
+    const p2 = project3D(32, floorY, z, w, h);
+    simCtx.beginPath();
+    simCtx.moveTo(p1.sx, p1.sy);
+    simCtx.lineTo(p2.sx, p2.sy);
+    simCtx.stroke();
+  }
+  for (let x = -30; x <= 30; x += 10) {
+    const p1 = project3D(x, floorY, 0, w, h);
+    const p2 = project3D(x, floorY, gridMaxZ, w, h);
+    simCtx.beginPath();
+    simCtx.moveTo(p1.sx, p1.sy);
+    simCtx.lineTo(p2.sx, p2.sy);
+    simCtx.stroke();
+  }
+
+  // Draw cone outline to active target distance
+  const maxR = state.targetDistFt * coneTan * 1.55;
+  const originP = project3D(0, 0, 0, w, h);
+  const ringPts = [];
+  const SEG = 32;
+  for (let i = 0; i <= SEG; i++) {
+    const a = (i / SEG) * Math.PI * 2;
+    ringPts.push(project3D(Math.cos(a) * maxR, Math.sin(a) * maxR, state.targetDistFt, w, h));
+  }
+
+  // Cone rays
+  simCtx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+  simCtx.lineWidth = 1;
+  for (let i = 0; i < SEG; i += 4) {
+    simCtx.beginPath();
+    simCtx.moveTo(originP.sx, originP.sy);
+    simCtx.lineTo(ringPts[i].sx, ringPts[i].sy);
+    simCtx.stroke();
+  }
+
+  // Target Reflector Wall Plane at targetDistFt
+  const wallHalf = Math.max(14, maxR * 1.35);
+  const wCorners = [
+    project3D(-wallHalf, -wallHalf, state.targetDistFt, w, h),
+    project3D(wallHalf, -wallHalf, state.targetDistFt, w, h),
+    project3D(wallHalf, wallHalf, state.targetDistFt, w, h),
+    project3D(-wallHalf, wallHalf, state.targetDistFt, w, h)
+  ];
+  simCtx.beginPath();
+  simCtx.moveTo(wCorners[0].sx, wCorners[0].sy);
+  for (let i = 1; i < 4; i++) simCtx.lineTo(wCorners[i].sx, wCorners[i].sy);
+  simCtx.closePath();
+  const flashAlpha = 0.08 + state.wallFlash * 0.35;
+  simCtx.fillStyle = state.wallFlash > 0.05
+    ? `rgba(255, 138, 43, ${flashAlpha})`
+    : `rgba(52, 211, 153, 0.08)`;
+  simCtx.fill();
+  simCtx.strokeStyle = state.wallFlash > 0.05 ? '#ff8a2b' : '#34d399';
+  simCtx.lineWidth = 1.6;
+  simCtx.stroke();
+
+  // Cone intersection ring on reflector wall
+  simCtx.beginPath();
+  simCtx.moveTo(ringPts[0].sx, ringPts[0].sy);
+  for (let i = 1; i < ringPts.length; i++) simCtx.lineTo(ringPts[i].sx, ringPts[i].sy);
+  simCtx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+  simCtx.lineWidth = 1.5;
+  simCtx.stroke();
+
+  // Target wall label
+  const wallTopLabel = project3D(0, wallHalf + 3.5, state.targetDistFt, w, h);
+  simCtx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+  simCtx.fillStyle = '#34d399';
+  simCtx.textAlign = 'center';
+  simCtx.fillText(`Target Wall (${state.targetDistFt} ft / ${(state.targetDistFt*0.3048).toFixed(1)} m)`, wallTopLabel.sx, wallTopLabel.sy);
+
+  // Active Wavefront Ring
+  if (currentPulseEnergy > 0 && wavePosFt <= state.targetDistFt) {
+    const waveR = Math.max(1.2, wavePosFt * coneTan * 1.55);
+    const wRing = [];
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2;
+      wRing.push(project3D(Math.cos(a) * waveR, Math.sin(a) * waveR, wavePosFt, w, h));
+    }
+    const ringAlpha = 0.35 + Math.pow(currentPulseEnergy, 0.25) * 0.65;
+    simCtx.beginPath();
+    simCtx.moveTo(wRing[0].sx, wRing[0].sy);
+    for (let i = 1; i < wRing.length; i++) simCtx.lineTo(wRing[i].sx, wRing[i].sy);
+    simCtx.strokeStyle = isOutbound
+      ? `rgba(56, 189, 248, ${ringAlpha})`
+      : `rgba(255, 122, 18, ${ringAlpha})`;
+    simCtx.lineWidth = 2.4;
+    simCtx.stroke();
+  }
+
+  // Project and depth-sort all voxels
+  const projected = [];
+  for (let i = 0; i < voxels.length; i++) {
+    const v = voxels[i];
+    const baseR = v.distFt * coneTan * 1.55;
+    const x = v.nx * baseR + v.dispX;
+    const y = v.ny * baseR + v.dispY;
+    const z = v.distFt + v.dispZ;
+    const p = project3D(x, y, z, w, h);
+    projected.push({ v, p });
+  }
+  projected.sort((a, b) => b.p.depth - a.p.depth);
+
+  // Draw depth-sorted shaded 3D voxel spheres
+  for (let i = 0; i < projected.length; i++) {
+    const { v, p } = projected[i];
+    const beyond = v.distFt > state.targetDistFt;
+    const baseRadius = Math.max(1.8, 2.7 * p.scale * 0.28);
+
+    if (beyond) {
+      simCtx.beginPath();
+      simCtx.arc(p.sx, p.sy, baseRadius * 0.75, 0, Math.PI * 2);
+      simCtx.fillStyle = 'rgba(51, 65, 85, 0.25)';
+      simCtx.fill();
+      continue;
+    }
+
+    const e = v.energy;
+    const rad = baseRadius * (1 + e * 0.45);
+
+    // Soft thermal orange halo when voxel is absorbing energy
+    if (e > 0.08) {
+      const grad = simCtx.createRadialGradient(p.sx, p.sy, rad * 0.2, p.sx, p.sy, rad * 2.5);
+      grad.addColorStop(0, `rgba(255, 130, 25, ${e * 0.65})`);
+      grad.addColorStop(1, 'rgba(255, 122, 18, 0)');
+      simCtx.fillStyle = grad;
+      simCtx.beginPath();
+      simCtx.arc(p.sx, p.sy, rad * 2.5, 0, Math.PI * 2);
+      simCtx.fill();
+    }
+
+    // Interpolate RGB from quiescent cyan (56, 189, 248) to temporary warm orange (255, 122, 18)
+    const rCol = Math.round(56 + (255 - 56) * e);
+    const gCol = Math.round(189 + (122 - 189) * e);
+    const bCol = Math.round(248 + (18 - 248) * e);
+
+    const sphereGrad = simCtx.createRadialGradient(
+      p.sx - rad * 0.3, p.sy - rad * 0.3, rad * 0.1,
+      p.sx, p.sy, rad
+    );
+    sphereGrad.addColorStop(0, `rgba(255, 255, 255, ${0.65 + e * 0.25})`);
+    sphereGrad.addColorStop(0.35, `rgb(${rCol}, ${gCol}, ${bCol})`);
+    sphereGrad.addColorStop(1, `rgba(${Math.round(rCol*0.45)}, ${Math.round(gCol*0.45)}, ${Math.round(bCol*0.45)}, 0.95)`);
+
+    simCtx.beginPath();
+    simCtx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+    simCtx.fillStyle = sphereGrad;
+    simCtx.fill();
+  }
+
+  // Acoustic Transceiver Array node at 0 ft
+  simCtx.beginPath();
+  simCtx.arc(originP.sx, originP.sy, 6, 0, Math.PI * 2);
+  simCtx.fillStyle = '#38bdf8';
+  simCtx.fill();
+  simCtx.strokeStyle = '#ffffff';
+  simCtx.lineWidth = 1.5;
+  simCtx.stroke();
+
+  simCtx.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
+  simCtx.fillStyle = '#f8fafc';
+  simCtx.textAlign = 'left';
+  simCtx.fillText('Acoustic Array (0 ft)', originP.sx + 10, originP.sy + 4);
+}
+
+function renderDecayChart(phys, currentPathFt) {
+  const w = chartCanvas.clientWidth;
+  const h = chartCanvas.clientHeight;
+  chartCtx.clearRect(0, 0, w, h);
+
+  const padL = 44, padR = 22, padT = 12, padB = 24;
+  const plotW = Math.max(10, w - padL - padR);
+  const plotH = Math.max(10, h - padT - padB);
+  const maxDist = phys.roundTripFt;
+
+  const toX = (dFt) => padL + (dFt / maxDist) * plotW;
+  const toY = (eFrac) => padT + (1 - eFrac) * plotH;
+
+  // Grid & Y labels
+  chartCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  chartCtx.lineWidth = 1;
+  chartCtx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+  chartCtx.fillStyle = '#94a3b8';
+  chartCtx.textAlign = 'right';
+
+  [0, 0.25, 0.5, 0.75, 1.0].forEach(val => {
+    const y = toY(val);
+    chartCtx.beginPath();
+    chartCtx.moveTo(padL, y);
+    chartCtx.lineTo(padL + plotW, y);
+    chartCtx.stroke();
+    chartCtx.fillText(`${Math.round(val * 100)}%`, padL - 6, y + 3);
+  });
+
+  // X ticks
+  chartCtx.textAlign = 'center';
+  const numTicks = 5;
+  for (let i = 0; i <= numTicks; i++) {
+    const d = (i / numTicks) * maxDist;
+    const x = toX(d);
+    chartCtx.beginPath();
+    chartCtx.moveTo(x, padT);
+    chartCtx.lineTo(x, padT + plotH);
+    chartCtx.stroke();
+    chartCtx.fillText(`${Math.round(d)} ft`, x, padT + plotH + 15);
+  }
+
+  // Wall reflection vertical dashed line at midpoint (targetDistFt)
+  const midX = toX(state.targetDistFt);
+  chartCtx.save();
+  chartCtx.setLineDash([4, 4]);
+  chartCtx.strokeStyle = '#34d399';
+  chartCtx.lineWidth = 1.2;
+  chartCtx.beginPath();
+  chartCtx.moveTo(midX, padT);
+  chartCtx.lineTo(midX, padT + plotH);
+  chartCtx.stroke();
+  chartCtx.restore();
+
+  chartCtx.fillStyle = '#34d399';
+  chartCtx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+  chartCtx.fillText(`Wall Bounce (${state.targetDistFt} ft)`, midX, padT + 10);
+
+  // Baseline full-path decay curve (dimmed)
+  chartCtx.beginPath();
+  const STEPS = 180;
+  for (let i = 0; i <= STEPS; i++) {
+    const d = (i / STEPS) * maxDist;
+    const e = phys.energyAtPathFt(d);
+    const x = toX(d);
+    const y = toY(e);
+    if (i === 0) chartCtx.moveTo(x, y);
+    else chartCtx.lineTo(x, y);
+  }
+  chartCtx.strokeStyle = 'rgba(251, 146, 60, 0.25)';
+  chartCtx.lineWidth = 2;
+  chartCtx.stroke();
+
+  // Energized orange trace up to current pulse position
+  const activeSteps = Math.max(1, Math.round((currentPathFt / maxDist) * STEPS));
+  chartCtx.beginPath();
+  for (let i = 0; i <= activeSteps; i++) {
+    const d = Math.min(currentPathFt, (i / STEPS) * maxDist);
+    const e = phys.energyAtPathFt(d);
+    const x = toX(d);
+    const y = toY(e);
+    if (i === 0) chartCtx.moveTo(x, y);
+    else chartCtx.lineTo(x, y);
+  }
+  chartCtx.strokeStyle = '#ff7a12';
+  chartCtx.lineWidth = 2.8;
+  chartCtx.stroke();
+
+  // Leading pulse marker on energized trace
+  const leadE = phys.energyAtPathFt(currentPathFt);
+  if (leadE > 0) {
+    const lx = toX(currentPathFt);
+    const ly = toY(leadE);
+    chartCtx.beginPath();
+    chartCtx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+    chartCtx.fillStyle = '#ff9a3c';
+    chartCtx.fill();
+    chartCtx.strokeStyle = '#ffffff';
+    chartCtx.lineWidth = 1.2;
+    chartCtx.stroke();
+  }
+
+  // 2.0-second red dot marker when energized orange trace hits zero energy remaining
+  if (state.zeroDotTimer > 0 && state.zeroDotDistFt !== null) {
+    const rx = toX(state.zeroDotDistFt);
+    const ry = toY(0);
+    const alpha = Math.min(1, state.zeroDotTimer / 0.4);
+    const pulseR = 7 + Math.sin((2.0 - state.zeroDotTimer) * 10) * 2.5;
+
+    // Outer pulsing halo
+    chartCtx.beginPath();
+    chartCtx.arc(rx, ry, pulseR, 0, Math.PI * 2);
+    chartCtx.fillStyle = `rgba(239, 68, 68, ${0.32 * alpha})`;
+    chartCtx.fill();
+
+    // Solid red dot
+    chartCtx.beginPath();
+    chartCtx.arc(rx, ry, 5.2, 0, Math.PI * 2);
+    chartCtx.fillStyle = `rgba(239, 68, 68, ${alpha})`;
+    chartCtx.fill();
+    chartCtx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+    chartCtx.lineWidth = 1.4;
+    chartCtx.stroke();
+
+    // Label above red dot
+    chartCtx.fillStyle = `rgba(248, 113, 113, ${alpha})`;
+    chartCtx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    chartCtx.textAlign = rx > padL + plotW - 70 ? 'right' : 'left';
+    const labelX = rx > padL + plotW - 70 ? rx - 8 : rx + 8;
+    chartCtx.fillText(`0% Energy @ ${state.zeroDotDistFt.toFixed(0)} ft`, labelX, ry - 9);
+  }
+}
+
+updateUI();
+resizeCanvases();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

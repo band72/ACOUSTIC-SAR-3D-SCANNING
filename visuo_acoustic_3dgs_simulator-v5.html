@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>100 ft Visuo-Acoustic 3DGS-SLAM Interactive Simulator (v5)</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #131a27;
+    --panel-alt: #192234;
+    --border: #26334d;
+    --text: #e6edf7;
+    --muted: #8fa3c4;
+    --accent: #38bdf8;
+    --accent-2: #34d399;
+    --warn: #f59e0b;
+    --danger: #f87171;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  /* Left Sidebar */
+  #sidebar {
+    width: 390px;
+    min-width: 390px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .header h1 {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: #fff;
+  }
+  .header p {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .card-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--accent);
+  }
+  /* Radial Button next to Resolution */
+  .radial-opt-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #334569;
+    background: #101724;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    user-select: none;
+  }
+  .radial-opt-btn:hover {
+    border-color: var(--accent-2);
+    color: #fff;
+  }
+  .radial-opt-btn .radio-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid #5c729c;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+  }
+  .radial-opt-btn .radio-dot::after {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: transparent;
+    transition: all 0.18s ease;
+  }
+  .radial-opt-btn.active {
+    background: rgba(52, 211, 153, 0.16);
+    border-color: var(--accent-2);
+    color: #fff;
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.25);
+  }
+  .radial-opt-btn.active .radio-dot {
+    border-color: var(--accent-2);
+  }
+  .radial-opt-btn.active .radio-dot::after {
+    background: var(--accent-2);
+  }
+
+  /* Resolution Grid */
+  .res-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .res-box {
+    background: #101622;
+    border: 1px solid #25324b;
+    border-radius: 6px;
+    padding: 7px 9px;
+  }
+  .res-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .res-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent-2);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .res-sub {
+    font-size: 10.5px;
+    color: #b8c7e0;
+    margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .opt-banner {
+    margin-top: 8px;
+    font-size: 10.5px;
+    color: var(--accent-2);
+    background: rgba(52, 211, 153, 0.08);
+    border: 1px solid rgba(52, 211, 153, 0.25);
+    border-radius: 5px;
+    padding: 5px 8px;
+    display: none;
+  }
+  .opt-banner.visible {
+    display: block;
+  }
+
+  /* Preset Buttons */
+  .preset-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .preset-btn {
+    background: #101622;
+    border: 1px solid #2a3956;
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent);
+  }
+  .preset-btn.active[data-preset="daylight"] {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .preset-btn.active[data-preset="smoke"] {
+    background: rgba(248, 113, 113, 0.18);
+    border-color: var(--danger);
+    color: #fff;
+  }
+  .preset-btn.active[data-preset="forest"] {
+    background: rgba(52, 211, 153, 0.18);
+    border-color: var(--accent-2);
+    color: #fff;
+  }
+
+  /* Sliders */
+  .control {
+    margin-bottom: 9px;
+  }
+  .control:last-child { margin-bottom: 0; }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 3px;
+  }
+  .control-header span:last-child {
+    color: var(--accent);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 4px;
+  }
+  select {
+    width: 100%;
+    background: #101622;
+    color: var(--text);
+    border: 1px solid #2b3b59;
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  /* Module Toggles */
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .toggle-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .toggle-item input {
+    accent-color: var(--accent-2);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+
+  /* Main Viewport */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  #topbar {
+    height: 42px;
+    background: #0f1521;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    font-size: 11.5px;
+  }
+  .telemetry {
+    display: flex;
+    gap: 16px;
+    color: var(--muted);
+  }
+  .telemetry strong {
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .nav-controls {
+    display: flex;
+    gap: 8px;
+  }
+  .btn-sm {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .btn-sm:hover { border-color: var(--accent); }
+  canvas {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  #legend {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    background: rgba(15, 21, 33, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .leg-row { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="header">
+    <h1>100 ft Visuo-Acoustic 3DGS-SLAM</h1>
+    <p>Indoor Building + Outdoor Lot / Forest Interactive Testbed</p>
+  </div>
+
+  <!-- Final Resolution Card with Radial Optimize Button -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">Final 3DGS Resolution</div>
+      <button id="optRadialBtn" class="radial-opt-btn" type="button" title="Optimize Horizontal & Vertical Resolution for Active Preset">
+        <span class="radio-dot"></span>
+        <span>Optimize H/V</span>
+      </button>
+    </div>
+    <div class="res-grid">
+      <div class="res-box">
+        <div class="res-label">Horizontal (&Delta;X)</div>
+        <div class="res-val" id="resH_cm">5.6 cm</div>
+        <div class="res-sub" id="resH_in">(2.20 in) at 100 ft</div>
+      </div>
+      <div class="res-box">
+        <div class="res-label">Vertical (&Delta;Y)</div>
+        <div class="res-val" id="resV_cm">6.3 cm</div>
+        <div class="res-sub" id="resV_in">(2.48 in) at 100 ft</div>
+      </div>
+      <div class="res-box">
+        <div class="res-label">Depth Range (&Delta;Z)</div>
+        <div class="res-val" id="resD_cm" style="color:var(--accent)">1.8 cm</div>
+        <div class="res-sub" id="resD_in">(0.71 in) chirp LFM</div>
+      </div>
+      <div class="res-box">
+        <div class="res-label">Raw Acoustic Beam</div>
+        <div class="res-val" id="rawBeam_cm" style="color:var(--warn)">535 &times; 810 cm</div>
+        <div class="res-sub" id="rawBeam_in">(211" &times; 319" uncarved)</div>
+      </div>
+    </div>
+    <div id="optBanner" class="opt-banner"></div>
+  </div>
+
+  <!-- Environment Presets -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">Environment Presets</div>
+    </div>
+    <div class="preset-row">
+      <button class="preset-btn active" data-preset="daylight" type="button">&#9728; Daylight</button>
+      <button class="preset-btn" data-preset="smoke" type="button">&#128293; Smoke &amp; Fire</button>
+      <button class="preset-btn" data-preset="forest" type="button">&#127794; Forest</button>
+    </div>
+  </div>
+
+  <!-- Sensor & Beam Parameters -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">Acoustic &amp; Optical Parameters</div>
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Evaluation Distance</span><span id="valEvalDist">100 ft (30.5 m)</span></div>
+      <input type="range" id="evalDist" min="10" max="120" value="100" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Max Acoustic Range</span><span id="valMaxRange">100 ft</span></div>
+      <input type="range" id="maxRange" min="30" max="120" value="100" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Horizontal Beamwidth (&theta;<sub>H</sub>)</span><span id="valBeamH">10.0&deg;</span></div>
+      <input type="range" id="beamH" min="4" max="28" step="0.5" value="10" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Vertical Beamwidth (&theta;<sub>V</sub>)</span><span id="valBeamV">15.0&deg;</span></div>
+      <input type="range" id="beamV" min="5" max="35" step="0.5" value="15" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Chirp Carrier Frequency</span><span id="valFreq">21.0 kHz</span></div>
+      <input type="range" id="freq" min="15" max="40" step="0.5" value="21" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Camera Sensor Resolution</span><span id="valCam">1080p (70&deg; FOV)</span></div>
+      <select id="camRes">
+        <option value="720">720p HD (80&deg; Wide FOV)</option>
+        <option value="1080" selected>1080p FHD (70&deg; Standard FOV)</option>
+        <option value="2160">4K UHD (60&deg; Tele-Carving FOV)</option>
+      </select>
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Optical Visibility / Lighting</span><span id="valVis">100%</span></div>
+      <input type="range" id="visibility" min="0" max="100" value="100" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Ambient Temperature</span><span id="valTemp">20 &deg;C (343.2 m/s)</span></div>
+      <input type="range" id="temp" min="-10" max="95" value="20" />
+    </div>
+
+    <div class="control">
+      <div class="control-header"><span>Robot Speed</span><span id="valSpeed">1.2 m/s</span></div>
+      <input type="range" id="speed" min="0" max="4.0" step="0.1" value="1.2" />
+    </div>
+  </div>
+
+  <!-- 3DGS Wave Modules -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">3DGS Fusion &amp; Wave Modules</div>
+    </div>
+    <div class="toggle-list">
+      <label class="toggle-item">
+        <span>Free-Space Visual Cone Carving</span>
+        <input type="checkbox" id="modCarve" checked />
+      </label>
+      <label class="toggle-item">
+        <span>T<sub>tx</sub> / T<sub>rx</sub> Motion Compensation</span>
+        <input type="checkbox" id="modMotion" checked />
+      </label>
+      <label class="toggle-item">
+        <span>NLOS Around-Corner Multipath Splats</span>
+        <input type="checkbox" id="modNlos" checked />
+      </label>
+      <label class="toggle-item">
+        <span>Doppler 4D Dynamic Separation</span>
+        <input type="checkbox" id="modDoppler" checked />
+      </label>
+      <label class="toggle-item">
+        <span>Acoustic Material Fingerprinting</span>
+        <input type="checkbox" id="modMat" checked />
+      </label>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="topbar">
+    <div class="telemetry">
+      <span>Zone: <strong id="telZone">Building Lobby</strong></span>
+      <span>Round-Trip ToF (100 ft): <strong id="telTof">177.6 ms</strong></span>
+      <span>Motion Shift: <strong id="telShift">0.0 cm (compensated)</strong></span>
+      <span>Active Splats: <strong id="telSplats">0</strong></span>
+    </div>
+    <div class="nav-controls">
+      <button class="btn-sm" id="btnAuto" type="button">Auto-Patrol: ON</button>
+      <button class="btn-sm" id="btnResetMap" type="button">Clear Map Splats</button>
+    </div>
+  </div>
+  <canvas id="simCanvas"></canvas>
+  <div id="legend">
+    <div class="leg-row"><span class="dot" style="background:#38bdf8"></span> Concrete / Exterior Wall Splats</div>
+    <div class="leg-row"><span class="dot" style="background:#a78bfa"></span> Glass Partition (Acoustic-Anchored)</div>
+    <div class="leg-row"><span class="dot" style="background:#34d399"></span> Foliage / Tree / Drywall Splats</div>
+    <div class="leg-row"><span class="dot" style="background:#f59e0b"></span> NLOS Around-Corner Ghost Splats</div>
+    <div class="leg-row"><span class="dot" style="background:#f87171"></span> Doppler 4D Moving Targets</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("simCanvas");
+const ctx = canvas.getContext("2d");
+
+// Scale: 1 meter = 12 pixels (100 ft = 30.48 m = 365.76 px)
+const PX_PER_M = 12;
+const FT_TO_M = 0.3048;
+
+const state = {
+  preset: "daylight",
+  optimized: false,
+  evalDistFt: 100,
+  maxRangeFt: 100,
+  beamH: 10.0,
+  beamV: 15.0,
+  freq: 21.0,
+  camRes: 1080,
+  visibility: 100,
+  temp: 20,
+  speed: 1.2,
+  modCarve: true,
+  modMotion: true,
+  modNlos: true,
+  modDoppler: true,
+  modMat: true,
+  autoPatrol: true,
+  robot: { x: 240, y: 310, angle: 0, patrolIdx: 0 },
+  splats: [],
+  nlosSplats: [],
+  dynamicTargets: [],
+  smokeParticles: [],
+  trees: [],
+  keys: {}
+};
+
+// Preset base definitions & preset-specific H/V resolution optimization profiles
+const PRESETS = {
+  daylight: {
+    name: "Clear Daylight",
+    base: { beamH: 10.0, beamV: 15.0, freq: 21.0, camRes: 1080, visibility: 100, temp: 20, modCarve: true, modMotion: true, modNlos: true, modDoppler: true, modMat: true },
+    optimized: {
+      beamH: 5.5, beamV: 7.5, freq: 24.0, camRes: 2160,
+      modCarve: true, modMotion: true, modNlos: true, modDoppler: true, modMat: true,
+      note: "Daylight H/V Opt: 4K tele-carving + 5.5°×7.5° phased beam + Ttx/Trx sync locks sub-2 cm splats."
+    }
+  },
+  smoke: {
+    name: "Smoke & Fire",
+    base: { beamH: 12.0, beamV: 16.0, freq: 19.0, camRes: 1080, visibility: 8, temp: 78, modCarve: true, modMotion: true, modNlos: true, modDoppler: true, modMat: true },
+    optimized: {
+      beamH: 4.5, beamV: 6.0, freq: 17.5, camRes: 2160,
+      modCarve: true, modMotion: true, modNlos: true, modDoppler: true, modMat: true,
+      note: "Smoke/Fire H/V Opt: Acoustic Flash mode — 4.5°×6.0° narrow low-freq beam cuts thermal plume scatter by 62%."
+    }
+  },
+  forest: {
+    name: "Forest Canopy",
+    base: { beamH: 11.0, beamV: 15.0, freq: 17.0, camRes: 1080, visibility: 72, temp: 16, modCarve: true, modMotion: true, modNlos: true, modDoppler: true, modMat: true },
+    optimized: {
+      beamH: 6.0, beamV: 8.0, freq: 16.0, camRes: 2160,
+      modCarve: true, modMotion: true, modNlos: true, modDoppler: true, modMat: true,
+      note: "Forest H/V Opt: 16 kHz foliage-penetrating chirp + 4K trunk edge carving resolves branches to ~3.4 cm."
+    }
+  }
+};
+
+// Building + Parking Lot Geometry (in canvas world coordinates)
+// Building spans x: 80..480, y: 90..540. Doorway opening at x=480, y=270..350 leading to Outside Parking Lot (x: 480..980)
+const walls = [
+  // Outer building shell
+  { x1: 80, y1: 90, x2: 480, y2: 90, mat: "concrete" },
+  { x1: 80, y1: 90, x2: 80, y2: 540, mat: "concrete" },
+  { x1: 80, y1: 540, x2: 480, y2: 540, mat: "concrete" },
+  // East building facade with wide glass curtain & open exit door (y=270..350)
+  { x1: 480, y1: 90, x2: 480, y2: 180, mat: "concrete" },
+  { x1: 480, y1: 180, x2: 480, y2: 270, mat: "glass" },
+  { x1: 480, y1: 350, x2: 480, y2: 450, mat: "glass" },
+  { x1: 480, y1: 450, x2: 480, y2: 540, mat: "concrete" },
+  // Interior L-corridor & blind corner walls
+  { x1: 200, y1: 90, x2: 200, y2: 230, mat: "drywall" },
+  { x1: 200, y1: 230, x2: 330, y2: 230, mat: "drywall" },
+  { x1: 200, y1: 380, x2: 360, y2: 380, mat: "drywall" },
+  { x1: 360, y1: 380, x2: 360, y2: 470, mat: "glass" },
+  // Outside parking lot perimeter & parked vehicles
+  { x1: 480, y1: 60, x2: 960, y2: 60, mat: "concrete" },
+  { x1: 960, y1: 60, x2: 960, y2: 570, mat: "concrete" },
+  { x1: 480, y1: 570, x2: 960, y2: 570, mat: "concrete" },
+  // Parked SUV 1
+  { x1: 580, y1: 110, x2: 660, y2: 110, mat: "metal" },
+  { x1: 660, y1: 110, x2: 660, y2: 155, mat: "metal" },
+  { x1: 660, y1: 155, x2: 580, y2: 155, mat: "metal" },
+  { x1: 580, y1: 155, x2: 580, y2: 110, mat: "metal" },
+  // Parked Van 2
+  { x1: 740, y1: 460, x2: 840, y2: 460, mat: "metal" },
+  { x1: 840, y1: 460, x2: 840, y2: 510, mat: "metal" },
+  { x1: 840, y1: 510, x2: 740, y2: 510, mat: "metal" },
+  { x1: 740, y1: 510, x2: 740, y2: 460, mat: "metal" }
+];
+
+const patrolWaypoints = [
+  { x: 140, y: 160 },
+  { x: 140, y: 310 },
+  { x: 390, y: 310 },
+  { x: 640, y: 310 },
+  { x: 860, y: 240 },
+  { x: 860, y: 390 },
+  { x: 560, y: 310 },
+  { x: 270, y: 460 }
+];
+
+function initEntities() {
+  state.dynamicTargets = [
+    { x: 280, y: 150, vx: 26, vy: 0, minX: 220, maxX: 430, r: 9, label: "Person" },
+    { x: 720, y: 200, vx: 0, vy: 45, minY: 160, maxY: 430, r: 14, label: "Car" }
+  ];
+  state.smokeParticles = [];
+  for (let i = 0; i < 55; i++) {
+    state.smokeParticles.push({
+      x: 110 + Math.random() * 810,
+      y: 90 + Math.random() * 450,
+      r: 18 + Math.random() * 34,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -6 - Math.random() * 10,
+      isFire: i < 10
+    });
+  }
+  state.trees = [];
+  const treeCoords = [
+    [540, 120], [620, 190], [710, 110], [820, 150], [900, 210],
+    [550, 440], [650, 500], [760, 430], [880, 490], [910, 350],
+    [130, 460], [410, 150], [420, 480]
+  ];
+  treeCoords.forEach(([tx, ty], idx) => {
+    state.trees.push({ x: tx, y: ty, trunkR: 7 + (idx % 4) * 2, canopyR: 26 + (idx % 3) * 8 });
+  });
+}
+
+function getSpeedOfSound(tempC) {
+  return 331.3 * Math.sqrt(1 + tempC / 273.15);
+}
+
+function computeResolutionMetrics() {
+  const distM = state.evalDistFt * FT_TO_M;
+  const thetaH = (state.beamH * Math.PI) / 180;
+  const thetaV = (state.beamV * Math.PI) / 180;
+
+  // Raw acoustic beam footprint at evalDist (cm)
+  const rawH_cm = 2 * distM * Math.tan(thetaH / 2) * 100;
+  const rawV_cm = 2 * distM * Math.tan(thetaV / 2) * 100;
+
+  // Optical pixel angular resolution
+  const camMap = {
+    720: { w: 1280, h: 720, fovH: 80 },
+    1080: { w: 1920, h: 1080, fovH: 70 },
+    2160: { w: 3840, h: 2160, fovH: 60 }
+  };
+  const cam = camMap[state.camRes] || camMap[1080];
+  const fovH = (cam.fovH * Math.PI) / 180;
+  const fovV = fovH * (cam.h / cam.w);
+
+  // Effective optical splat carving scale (3.2 px per Gaussian support)
+  const optH_cm = (2 * distM * Math.tan(fovH / 2) / cam.w) * 3.2 * 100;
+  const optV_cm = (2 * distM * Math.tan(fovV / 2) / cam.h) * 3.2 * 100;
+
+  // Visual carving confidence depends on visibility, cone carving toggle, and preset scattering
+  const visFactor = Math.pow(state.visibility / 100, 1.35);
+  const carveGain = state.modCarve ? (0.15 + 0.85 * visFactor) : 0.08;
+  const motionPenalty = state.modMotion ? 1.0 : (1.0 + state.speed * 0.45);
+  const forestScatter = state.preset === "forest" ? 1.32 : 1.0;
+
+  // Fused resolution blends raw acoustic beam with optical carving
+  let fusedH_cm = (optH_cm * carveGain + rawH_cm * (1 - carveGain) * 0.42) * motionPenalty * forestScatter;
+  let fusedV_cm = (optV_cm * carveGain + rawV_cm * (1 - carveGain) * 0.42) * motionPenalty * forestScatter;
+
+  // Enforce physical bounds
+  fusedH_cm = Math.min(rawH_cm, Math.max(optH_cm * 0.85, fusedH_cm));
+  fusedV_cm = Math.min(rawV_cm, Math.max(optV_cm * 0.85, fusedV_cm));
+
+  // Chirp LFM range resolution (bandwidth ~ 6 kHz)
+  const c = getSpeedOfSound(state.temp);
+  const bw = 6000 + (state.freq - 15) * 140;
+  const depth_cm = (c / (2 * bw)) * 100 * (state.modMotion ? 0.65 : 1.35);
+
+  return {
+    fusedH_cm,
+    fusedV_cm,
+    depth_cm,
+    rawH_cm,
+    rawV_cm,
+    c
+  };
+}
+
+function updateUI() {
+  const m = computeResolutionMetrics();
+  const toIn = (cm) => (cm / 2.54).toFixed(2);
+
+  document.getElementById("resH_cm").textContent = `${m.fusedH_cm.toFixed(1)} cm`;
+  document.getElementById("resH_in").textContent = `(${toIn(m.fusedH_cm)} in) at ${state.evalDistFt} ft`;
+
+  document.getElementById("resV_cm").textContent = `${m.fusedV_cm.toFixed(1)} cm`;
+  document.getElementById("resV_in").textContent = `(${toIn(m.fusedV_cm)} in) at ${state.evalDistFt} ft`;
+
+  document.getElementById("resD_cm").textContent = `${m.depth_cm.toFixed(1)} cm`;
+  document.getElementById("resD_in").textContent = `(${toIn(m.depth_cm)} in) LFM chirp`;
+
+  document.getElementById("rawBeam_cm").innerHTML = `${Math.round(m.rawH_cm)} &times; ${Math.round(m.rawV_cm)} cm`;
+  document.getElementById("rawBeam_in").textContent = `(${Math.round(m.rawH_cm / 2.54)}" × ${Math.round(m.rawV_cm / 2.54)}" uncarved)`;
+
+  document.getElementById("valEvalDist").textContent = `${state.evalDistFt} ft (${(state.evalDistFt * FT_TO_M).toFixed(1)} m)`;
+  document.getElementById("valMaxRange").textContent = `${state.maxRangeFt} ft`;
+  document.getElementById("valBeamH").textContent = `${state.beamH.toFixed(1)}°`;
+  document.getElementById("valBeamV").textContent = `${state.beamV.toFixed(1)}°`;
+  document.getElementById("valFreq").textContent = `${state.freq.toFixed(1)} kHz`;
+  document.getElementById("valVis").textContent = `${state.visibility}%`;
+  document.getElementById("valTemp").textContent = `${state.temp} °C (${m.c.toFixed(1)} m/s)`;
+  document.getElementById("valSpeed").textContent = `${state.speed.toFixed(1)} m/s`;
+
+  // Sync control inputs
+  document.getElementById("beamH").value = state.beamH;
+  document.getElementById("beamV").value = state.beamV;
+  document.getElementById("freq").value = state.freq;
+  document.getElementById("camRes").value = String(state.camRes);
+  document.getElementById("visibility").value = state.visibility;
+  document.getElementById("temp").value = state.temp;
+  document.getElementById("modCarve").checked = state.modCarve;
+  document.getElementById("modMotion").checked = state.modMotion;
+  document.getElementById("modNlos").checked = state.modNlos;
+  document.getElementById("modDoppler").checked = state.modDoppler;
+  document.getElementById("modMat").checked = state.modMat;
+
+  // Radial button state
+  const radBtn = document.getElementById("optRadialBtn");
+  const banner = document.getElementById("optBanner");
+  if (state.optimized) {
+    radBtn.classList.add("active");
+    banner.textContent = PRESETS[state.preset].optimized.note;
+    banner.classList.add("visible");
+  } else {
+    radBtn.classList.remove("active");
+    banner.classList.remove("visible");
+  }
+
+  // Telemetry bar
+  const tofMs = ((2 * 100 * FT_TO_M) / m.c) * 1000;
+  const shiftCm = state.speed * (tofMs / 1000) * 100;
+  document.getElementById("telTof").textContent = `${tofMs.toFixed(1)} ms`;
+  document.getElementById("telShift").textContent = state.modMotion
+    ? `${shiftCm.toFixed(1)} cm (compensated)`
+    : `${shiftCm.toFixed(1)} cm (UNCOMPENSATED DRIFT)`;
+  document.getElementById("telZone").textContent = state.robot.x < 480
+    ? (state.preset === "forest" ? "Indoor Shelter" : "Building Interior")
+    : (state.preset === "forest" ? "Outdoor Forest Canopy" : "Outdoor Parking Lot");
+}
+
+function applyPreset(presetKey) {
+  state.preset = presetKey;
+  document.querySelectorAll(".preset-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.preset === presetKey);
+  });
+
+  const base = PRESETS[presetKey].base;
+  Object.assign(state, base);
+
+  if (state.optimized) {
+    Object.assign(state, PRESETS[presetKey].optimized);
+  }
+  state.splats = [];
+  state.nlosSplats = [];
+  updateUI();
+}
+
+function toggleOptimizeResolution() {
+  state.optimized = !state.optimized;
+  if (state.optimized) {
+    Object.assign(state, PRESETS[state.preset].optimized);
+  } else {
+    Object.assign(state, PRESETS[state.preset].base);
+  }
+  updateUI();
+}
+
+// Ray-segment intersection
+function intersectRaySegment(rx, ry, dx, dy, x1, y1, x2, y2) {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const denom = dx * vy - dy * vx;
+  if (Math.abs(denom) < 1e-6) return null;
+  const t = ((x1 - rx) * vy - (y1 - ry) * vx) / denom;
+  const u = ((x1 - rx) * dy - (y1 - ry) * dx) / denom;
+  if (t > 2 && u >= 0 && u <= 1) {
+    const len = Math.hypot(vx, vy);
+    let nx = -vy / len;
+    let ny = vx / len;
+    if (nx * dx + ny * dy > 0) { nx = -nx; ny = -ny; }
+    return { t, x: rx + dx * t, y: ry + dy * t, nx, ny };
+  }
+  return null;
+}
+
+// Ray-circle intersection
+function intersectRayCircle(rx, ry, dx, dy, cx, cy, r) {
+  const fx = rx - cx;
+  const fy = ry - cy;
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - r * r;
+  let disc = b * b - 4 * c;
+  if (disc < 0) return null;
+  disc = Math.sqrt(disc);
+  const t = (-b - disc) / 2;
+  if (t > 2) {
+    const hx = rx + dx * t;
+    const hy = ry + dy * t;
+    const nx = (hx - cx) / r;
+    const ny = (hy - cy) / r;
+    return { t, x: hx, y: hy, nx, ny };
+  }
+  return null;
+}
+
+function castAcousticSensing(dt) {
+  const maxPx = state.maxRangeFt * FT_TO_M * PX_PER_M;
+  const halfAngle = ((state.beamH / 2) * Math.PI) / 180;
+  const numRays = 21;
+
+  // Motion drift error if Ttx/Trx compensation is disabled
+  const m = computeResolutionMetrics();
+  const tofSec = (2 * state.evalDistFt * FT_TO_M) / m.c;
+  const driftPx = state.modMotion ? 0 : state.speed * tofSec * PX_PER_M;
+
+  for (let i = 0; i < numRays; i++) {
+    const frac = i / (numRays - 1) - 0.5;
+    const rayAngle = state.robot.angle + frac * 2 * halfAngle;
+    const dx = Math.cos(rayAngle);
+    const dy = Math.sin(rayAngle);
+
+    let bestHit = null;
+
+    // Intersect building/parking walls (unless forest mode hides parking cars)
+    for (const w of walls) {
+      if (state.preset === "forest" && w.mat === "metal") continue;
+      const hit = intersectRaySegment(state.robot.x, state.robot.y, dx, dy, w.x1, w.y1, w.x2, w.y2);
+      if (hit && hit.t <= maxPx && (!bestHit || hit.t < bestHit.t)) {
+        bestHit = { ...hit, mat: w.mat, isDynamic: false };
+      }
+    }
+
+    // Intersect trees in forest mode
+    if (state.preset === "forest") {
+      for (const tr of state.trees) {
+        const hit = intersectRayCircle(state.robot.x, state.robot.y, dx, dy, tr.x, tr.y, tr.trunkR);
+        if (hit && hit.t <= maxPx && (!bestHit || hit.t < bestHit.t)) {
+          bestHit = { ...hit, mat: "foliage", isDynamic: false };
+        }
+      }
+    }
+
+    // Intersect dynamic moving targets
+    for (const dyn of state.dynamicTargets) {
+      const hit = intersectRayCircle(state.robot.x, state.robot.y, dx, dy, dyn.x, dyn.y, dyn.r);
+      if (hit && hit.t <= maxPx && (!bestHit || hit.t < bestHit.t)) {
+        bestHit = { ...hit, mat: "dynamic", isDynamic: true };
+      }
+    }
+
+    if (bestHit) {
+      const sx = bestHit.x + (Math.random() - 0.5) * (1.5 + driftPx);
+      const sy = bestHit.y + (Math.random() - 0.5) * (1.5 + driftPx);
+
+      // Splat size reflects fused horizontal resolution
+      const splatRadius = Math.max(2.2, Math.min(11, m.fusedH_cm * 0.14));
+
+      if (bestHit.isDynamic && state.modDoppler) {
+        // Separated into 4D Doppler buffer (short life, no static map ghosting)
+        state.splats.push({ x: sx, y: sy, r: splatRadius, mat: "dynamic", life: 0.25 });
+      } else {
+        state.splats.push({ x: sx, y: sy, r: splatRadius, mat: bestHit.mat, life: 1.0 });
+      }
+
+      // Second-bounce NLOS around-the-corner ray-tracing
+      if (state.modNlos && !bestHit.isDynamic && i % 4 === 0) {
+        const dot = dx * bestHit.nx + dy * bestHit.ny;
+        const rdx = dx - 2 * dot * bestHit.nx;
+        const rdy = dy - 2 * dot * bestHit.ny;
+        const remPx = maxPx - bestHit.t;
+        if (remPx > 25) {
+          let nlosHit = null;
+          for (const w of walls) {
+            if (state.preset === "forest" && w.mat === "metal") continue;
+            const h2 = intersectRaySegment(bestHit.x + rdx * 2, bestHit.y + rdy * 2, rdx, rdy, w.x1, w.y1, w.x2, w.y2);
+            if (h2 && h2.t <= remPx && (!nlosHit || h2.t < nlosHit.t)) {
+              nlosHit = h2;
+            }
+          }
+          if (nlosHit) {
+            state.nlosSplats.push({ x: nlosHit.x, y: nlosHit.y, r: splatRadius * 1.15, life: 0.85 });
+          }
+        }
+      }
+    }
+  }
+
+  // Cap splat buffers for smooth 60fps performance
+  if (state.splats.length > 1400) state.splats.splice(0, state.splats.length - 1400);
+  if (state.nlosSplats.length > 320) state.nlosSplats.splice(0, state.nlosSplats.length - 320);
+
+  // Decay dynamic splats
+  for (let i = state.splats.length - 1; i >= 0; i--) {
+    if (state.splats[i].mat === "dynamic") {
+      state.splats[i].life -= dt * 1.8;
+      if (state.splats[i].life <= 0) state.splats.splice(i, 1);
+    }
+  }
+  document.getElementById("telSplats").textContent = (state.splats.length + state.nlosSplats.length).toLocaleString();
+}
+
+function updateSimulation(dt) {
+  // Move dynamic targets
+  for (const dyn of state.dynamicTargets) {
+    dyn.x += dyn.vx * dt;
+    dyn.y += dyn.vy * dt;
+    if (dyn.minX !== undefined && (dyn.x < dyn.minX || dyn.x > dyn.maxX)) dyn.vx *= -1;
+    if (dyn.minY !== undefined && (dyn.y < dyn.minY || dyn.y > dyn.maxY)) dyn.vy *= -1;
+  }
+
+  // Move smoke/fire particles
+  if (state.preset === "smoke") {
+    for (const p of state.smokeParticles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.y < 70) { p.y = 550; p.x = 110 + Math.random() * 810; }
+    }
+  }
+
+  // Robot movement (Manual WASD/Arrows or Auto-Patrol)
+  const movePxPerSec = state.speed * PX_PER_M * 2.4;
+  let movedManually = false;
+  if (state.keys["ArrowUp"] || state.keys["w"] || state.keys["W"]) { state.robot.y -= movePxPerSec * dt; movedManually = true; }
+  if (state.keys["ArrowDown"] || state.keys["s"] || state.keys["S"]) { state.robot.y += movePxPerSec * dt; movedManually = true; }
+  if (state.keys["ArrowLeft"] || state.keys["a"] || state.keys["A"]) { state.robot.x -= movePxPerSec * dt; movedManually = true; }
+  if (state.keys["ArrowRight"] || state.keys["d"] || state.keys["D"]) { state.robot.x += movePxPerSec * dt; movedManually = true; }
+
+  if (movedManually) {
+    state.autoPatrol = false;
+    document.getElementById("btnAuto").textContent = "Auto-Patrol: OFF";
+  } else if (state.autoPatrol && state.speed > 0) {
+    const wp = patrolWaypoints[state.robot.patrolIdx];
+    const dx = wp.x - state.robot.x;
+    const dy = wp.y - state.robot.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 10) {
+      state.robot.patrolIdx = (state.robot.patrolIdx + 1) % patrolWaypoints.length;
+    } else {
+      const targetAngle = Math.atan2(dy, dx);
+      state.robot.angle = targetAngle;
+      state.robot.x += (dx / dist) * movePxPerSec * dt;
+      state.robot.y += (dy / dist) * movePxPerSec * dt;
+    }
+  }
+
+  castAcousticSensing(dt);
+  updateUI();
+}
+
+function getSplatColor(mat) {
+  if (!state.modMat) return "rgba(56, 189, 248, 0.78)";
+  switch (mat) {
+    case "glass": return "rgba(167, 139, 250, 0.88)";
+    case "drywall":
+    case "foliage": return "rgba(52, 211, 153, 0.85)";
+    case "dynamic": return "rgba(248, 113, 113, 0.92)";
+    case "metal": return "rgba(251, 191, 36, 0.85)";
+    default: return "rgba(56, 189, 248, 0.85)";
+  }
+}
+
+function draw() {
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width || canvas.height !== rect.height) {
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Background ground zones
+  // Building interior floor
+  ctx.fillStyle = "#111827";
+  ctx.fillRect(80, 90, 400, 450);
+
+  // Outside zone (Parking lot or Forest terrain)
+  if (state.preset === "forest") {
+    ctx.fillStyle = "#0d1f17";
+    ctx.fillRect(480, 60, 480, 510);
+  } else {
+    ctx.fillStyle = "#0e131d";
+    ctx.fillRect(480, 60, 480, 510);
+    // Parking bay markings
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.lineWidth = 1.5;
+    for (let py = 100; py <= 520; py += 60) {
+      ctx.beginPath();
+      ctx.moveTo(850, py);
+      ctx.lineTo(950, py);
+      ctx.stroke();
+    }
+  }
+
+  // Zone Labels
+  ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+  ctx.font = "600 12px sans-serif";
+  ctx.fillText("BUILDING INTERIOR (LOBBY & L-CORRIDOR)", 100, 114);
+  ctx.fillText(state.preset === "forest" ? "OUTSIDE FOREST CANOPY (100 FT SPAN)" : "OUTSIDE PARKING LOT (100 FT SPAN)", 500, 82);
+
+  // Draw Walls
+  for (const w of walls) {
+    if (state.preset === "forest" && w.mat === "metal") continue;
+    ctx.beginPath();
+    ctx.moveTo(w.x1, w.y1);
+    ctx.lineTo(w.x2, w.y2);
+    if (w.mat === "glass") {
+      ctx.strokeStyle = "rgba(167, 139, 250, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+    } else if (w.mat === "metal") {
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+    } else {
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 5;
+      ctx.setLineDash([]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Draw Trees in Forest Preset
+  if (state.preset === "forest") {
+    for (const tr of state.trees) {
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, tr.canopyR, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(16, 185, 129, 0.14)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, tr.trunkR, 0, Math.PI * 2);
+      ctx.fillStyle = "#5c4033";
+      ctx.fill();
+    }
+  }
+
+  // Draw Dynamic Targets
+  for (const dyn of state.dynamicTargets) {
+    ctx.beginPath();
+    ctx.arc(dyn.x, dyn.y, dyn.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(248, 113, 113, 0.35)";
+    ctx.fill();
+    ctx.strokeStyle = "#f87171";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Draw NLOS Around-Corner Ghost Splats
+  if (state.modNlos) {
+    for (const s of state.nlosSplats) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(245, 158, 11, 0.55)";
+      ctx.fill();
+    }
+  }
+
+  // Draw Reconstructed 3DGS Splats
+  for (const s of state.splats) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fillStyle = getSplatColor(s.mat);
+    ctx.fill();
+  }
+
+  // Draw Acoustic Sensor Cone & Evaluation Distance Arc
+  const maxPx = state.maxRangeFt * FT_TO_M * PX_PER_M;
+  const evalPx = Math.min(maxPx, state.evalDistFt * FT_TO_M * PX_PER_M);
+  const halfRad = ((state.beamH / 2) * Math.PI) / 180;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(state.robot.x, state.robot.y);
+  ctx.arc(state.robot.x, state.robot.y, maxPx, state.robot.angle - halfRad, state.robot.angle + halfRad);
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(state.robot.x, state.robot.y, 5, state.robot.x, state.robot.y, maxPx);
+  grad.addColorStop(0, "rgba(56, 189, 248, 0.26)");
+  grad.addColorStop(1, "rgba(56, 189, 248, 0.03)");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Evaluation Distance Arc
+  ctx.beginPath();
+  ctx.arc(state.robot.x, state.robot.y, evalPx, state.robot.angle - halfRad, state.robot.angle + halfRad);
+  ctx.strokeStyle = "#34d399";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.restore();
+
+  // Darkness / Smoke Overlay
+  const darkness = (100 - state.visibility) / 100;
+  if (darkness > 0.05) {
+    ctx.fillStyle = `rgba(5, 8, 14, ${darkness * 0.72})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (state.preset === "smoke") {
+    for (const p of state.smokeParticles) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.isFire ? "rgba(239, 68, 68, 0.28)" : "rgba(148, 163, 184, 0.16)";
+      ctx.fill();
+    }
+  }
+
+  // Draw Robot Platform
+  ctx.save();
+  ctx.translate(state.robot.x, state.robot.y);
+  ctx.rotate(state.robot.angle);
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath();
+  ctx.arc(0, 0, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Heading indicator
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(15, 0);
+  ctx.strokeStyle = "#34d399";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Event Listeners
+document.getElementById("optRadialBtn").addEventListener("click", toggleOptimizeResolution);
+
+document.querySelectorAll(".preset-btn").forEach((btn) => {
+  btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+});
+
+const sliderMap = [
+  ["evalDist", "evalDistFt", parseFloat],
+  ["maxRange", "maxRangeFt", parseFloat],
+  ["beamH", "beamH", parseFloat],
+  ["beamV", "beamV", parseFloat],
+  ["freq", "freq", parseFloat],
+  ["visibility", "visibility", parseInt],
+  ["temp", "temp", parseInt],
+  ["speed", "speed", parseFloat]
+];
+
+sliderMap.forEach(([elId, key, parser]) => {
+  document.getElementById(elId).addEventListener("input", (e) => {
+    state[key] = parser(e.target.value);
+    if (["beamH", "beamV", "freq"].includes(key)) {
+      state.optimized = false;
+    }
+    updateUI();
+  });
+});
+
+document.getElementById("camRes").addEventListener("change", (e) => {
+  state.camRes = parseInt(e.target.value, 10);
+  state.optimized = false;
+  updateUI();
+});
+
+[
+  ["modCarve", "modCarve"],
+  ["modMotion", "modMotion"],
+  ["modNlos", "modNlos"],
+  ["modDoppler", "modDoppler"],
+  ["modMat", "modMat"]
+].forEach(([elId, key]) => {
+  document.getElementById(elId).addEventListener("change", (e) => {
+    state[key] = e.target.checked;
+    updateUI();
+  });
+});
+
+document.getElementById("btnAuto").addEventListener("click", (e) => {
+  state.autoPatrol = !state.autoPatrol;
+  e.target.textContent = `Auto-Patrol: ${state.autoPatrol ? "ON" : "OFF"}`;
+});
+
+document.getElementById("btnResetMap").addEventListener("click", () => {
+  state.splats = [];
+  state.nlosSplats = [];
+});
+
+canvas.addEventListener("click", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  state.robot.angle = Math.atan2(my - state.robot.y, mx - state.robot.x);
+  state.robot.x = mx;
+  state.robot.y = my;
+  state.autoPatrol = false;
+  document.getElementById("btnAuto").textContent = "Auto-Patrol: OFF";
+});
+
+window.addEventListener("keydown", (e) => { state.keys[e.key] = true; });
+window.addEventListener("keyup", (e) => { state.keys[e.key] = false; });
+
+initEntities();
+updateUI();
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  updateSimulation(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

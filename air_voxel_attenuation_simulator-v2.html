@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Air Voxel Acoustic Attenuation & Transient Thermal Absorption Simulator</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --border: #232d42;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --orange: #fb923c;
+    --green: #34d399;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+  #sidebar {
+    width: 370px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: 0.3px; }
+  .subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .card {
+    background: #171f30;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .metric {
+    background: #0f1522;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #1e273b;
+  }
+  .metric-label { font-size: 10px; color: var(--muted); }
+  .metric-val { font-size: 14px; font-weight: 700; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .metric-val.orange { color: var(--orange); }
+  .metric-val.cyan { color: var(--accent); }
+  .metric-val.green { color: var(--green); }
+  .control-row { margin-bottom: 9px; }
+  .control-row:last-child { margin-bottom: 0; }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .control-header span:last-child { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 4px;
+    background: #27324a;
+    border-radius: 2px;
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  button {
+    background: #1e293b;
+    color: var(--text);
+    border: 1px solid #334155;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  button:hover { background: #283548; border-color: var(--accent); }
+  button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  #canvas3d {
+    flex: 1;
+    width: 100%;
+    display: block;
+    cursor: grab;
+  }
+  #canvas3d:active { cursor: grabbing; }
+  #overlay-legend {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(15, 21, 34, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .legend-item:last-child { margin-bottom: 0; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #plot-container {
+    height: 155px;
+    background: #0e131f;
+    border-top: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    flex-direction: column;
+  }
+  #plot-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  #canvasPlot { width: 100%; flex: 1; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div>
+    <h1>3D Air Voxel Attenuation Lab</h1>
+    <div class="subtitle">Transient Energy Absorption & Vibrational Relaxation (0–100 ft)</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Live Acoustic & Voxel Telemetry</div>
+    <div class="metrics-grid">
+      <div class="metric">
+        <div class="metric-label">Atmospheric Loss</div>
+        <div class="metric-val orange" id="m-alpha">0.48 dB/m</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">100 ft Air Absorption</div>
+        <div class="metric-val orange" id="m-loss100">14.6 dB</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">SPL @ 100 ft (1-Way)</div>
+        <div class="metric-val cyan" id="m-spl100">75.7 dB</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Speed of Sound</div>
+        <div class="metric-val green" id="m-speed">343.2 m/s</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Environment Presets</div>
+    <div class="presets">
+      <button id="btn-lab" class="active" onclick="applyPreset('lab')">Lab (20°C)</button>
+      <button id="btn-humid" onclick="applyPreset('humid')">Humid (32°C)</button>
+      <button id="btn-smoke" onclick="applyPreset('smoke')">Hot Smoke</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Medium & Signal Attenuation</div>
+    <div class="control-row">
+      <div class="control-header"><span>Chirp Frequency</span><span id="v-freq">21.0 kHz</span></div>
+      <input type="range" id="s-freq" min="10" max="45" step="0.5" value="21">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Initial Source SPL</span><span id="v-spl">120 dB</span></div>
+      <input type="range" id="s-spl" min="90" max="135" step="1" value="120">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Relative Humidity</span><span id="v-hum">45%</span></div>
+      <input type="range" id="s-hum" min="5" max="98" step="1" value="45">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Ambient Temperature</span><span id="v-temp">20°C</span></div>
+      <input type="range" id="s-temp" min="-10" max="85" step="1" value="20">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Particulate / Smoke Density</span><span id="v-smoke">0%</span></div>
+      <input type="range" id="s-smoke" min="0" max="100" step="1" value="0">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Voxel Vibration & Thermal Flash</div>
+    <div class="control-row">
+      <div class="control-header"><span>Beam Cone Angle</span><span id="v-cone">16°</span></div>
+      <input type="range" id="s-cone" min="6" max="32" step="1" value="16">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Voxel Vibration Amplitude</span><span id="v-amp">1.4x</span></div>
+      <input type="range" id="s-amp" min="0.2" max="3.0" step="0.1" value="1.4">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Thermal Relaxation Time (τ)</span><span id="v-cool">0.65 s</span></div>
+      <input type="range" id="s-cool" min="0.15" max="2.0" step="0.05" value="0.65">
+    </div>
+    <div class="control-row">
+      <div class="control-header"><span>Wave Slow-Motion Speed</span><span id="v-simspeed">0.35x</span></div>
+      <input type="range" id="s-simspeed" min="0.05" max="1.2" step="0.05" value="0.35">
+    </div>
+    <div style="margin-top:8px; display:flex; gap:6px;">
+      <button style="flex:1;" onclick="firePulse()">Fire Chirp Pulse</button>
+      <button style="flex:1;" id="btn-auto" class="active" onclick="toggleAuto()">Auto-Ping: ON</button>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <canvas id="canvas3d"></canvas>
+  <div id="overlay-legend">
+    <div style="font-weight:700; color:#fff; margin-bottom:6px;">Air Voxel Energy State (Drag to Orbit • Scroll to Zoom)</div>
+    <div class="legend-item"><span class="dot" style="background:#38bdf8; box-shadow:0 0 8px #38bdf8;"></span> <span>Quiescent Air Voxel (Baseline Medium)</span></div>
+    <div class="legend-item"><span class="dot" style="background:#ff7b00; box-shadow:0 0 10px #ff7b00;"></span> <span><strong>Active Energy Absorption:</strong> Voxel Vibrating &amp; Heating Temporarily</span></div>
+    <div class="legend-item"><span class="dot" style="background:#64748b;"></span> <span>Relaxed Post-Wake Voxel (Energy Dissipated)</span></div>
+  </div>
+  <div id="plot-container">
+    <div id="plot-header">
+      <span><strong>Acoustic Energy Decay vs. Distance (0 → 100 ft)</strong> — Geometric Spreading vs. Voxel Absorption</span>
+      <span id="plot-readout" style="color:var(--orange);">Active Absorbed Power: 0.0%</span>
+    </div>
+    <canvas id="canvasPlot"></canvas>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas3d');
+const ctx = canvas.getContext('2d');
+const plotCanvas = document.getElementById('canvasPlot');
+const pctx = plotCanvas.getContext('2d');
+
+// Camera orbit state
+let camYaw = -0.58;
+let camPitch = 0.28;
+let camZoom = 1.05;
+let isDragging = false;
+let lastMouse = { x: 0, y: 0 };
+
+canvas.addEventListener('mousedown', e => { isDragging = true; lastMouse = { x: e.clientX, y: e.clientY }; });
+window.addEventListener('mouseup', () => { isDragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  camYaw += (e.clientX - lastMouse.x) * 0.006;
+  camPitch = Math.max(-1.2, Math.min(1.2, camPitch + (e.clientY - lastMouse.y) * 0.006));
+  lastMouse = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  camZoom = Math.max(0.45, Math.min(2.4, camZoom - e.deltaY * 0.0008));
+}, { passive: false });
+
+// Simulation parameters
+const params = {
+  freq: 21.0,      // kHz
+  spl: 120,        // dB
+  hum: 45,         // %
+  temp: 20,        // C
+  smoke: 0,        // %
+  cone: 16,        // deg
+  amp: 1.4,        // multiplier
+  coolTau: 0.65,   // seconds for temporary orange glow to decay
+  simSpeed: 0.35
+};
+
+let autoPing = true;
+let pulses = [];
+let simTime = 0;
+let lastPulseTime = -10;
+
+// 3D Air Voxel Lattice (0 to 100 ft -> 0 to 30.48 m)
+const MAX_DIST_M = 30.48; // 100 ft
+let voxels = [];
+
+function buildVoxels() {
+  voxels = [];
+  const slices = 26;
+  const coneRad = (params.cone * Math.PI / 180) * 0.5;
+  for (let i = 1; i <= slices; i++) {
+    const frac = i / slices;
+    const z = frac * MAX_DIST_M;
+    const maxR = Math.max(0.35, z * Math.tan(coneRad));
+    const rings = frac < 0.25 ? 1 : (frac < 0.6 ? 2 : 3);
+    // Center voxel
+    voxels.push({
+      x0: 0, y0: 0, z0: z,
+      vx: 0, vy: 0, vz: 0,
+      dx: 0, dy: 0, dz: 0,
+      heat: 0,        // Temporary orange energy state [0..1]
+      phase: Math.random() * Math.PI * 2
+    });
+    for (let r = 1; r <= rings; r++) {
+      const rad = (r / rings) * maxR;
+      const count = r * 6;
+      for (let k = 0; k < count; k++) {
+        const ang = (k / count) * Math.PI * 2 + i * 0.35;
+        voxels.push({
+          x0: Math.cos(ang) * rad,
+          y0: Math.sin(ang) * rad,
+          z0: z,
+          vx: 0, vy: 0, vz: 0,
+          dx: 0, dy: 0, dz: 0,
+          heat: 0,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+}
+
+// ISO 9613-1 inspired atmospheric attenuation (dB/m) + particulate scattering
+function computePhysics() {
+  const T = params.temp + 273.15;
+  const T0 = 293.15;
+  const P_rel = 1.0;
+  const speed = 331.3 * Math.sqrt(T / 273.15);
+
+  // Saturation vapor pressure & molar concentration of water vapor
+  const C_sat = -6.8346 * Math.pow(273.16 / T, 1.261) + 4.6151;
+  const psat = Math.pow(10, C_sat);
+  const h = params.hum * psat / P_rel;
+
+  const f = params.freq * 1000; // Hz
+  const frO = P_rel * (24 + 4.04e4 * h * (0.02 + h) / (0.391 + h));
+  const frN = P_rel * Math.pow(T / T0, -0.5) * (9 + 280 * h * Math.exp(-4.170 * (Math.pow(T / T0, -1/3) - 1)));
+
+  const term1 = 1.84e-11 * (1 / P_rel) * Math.pow(T / T0, 0.5);
+  const term2 = Math.pow(T / T0, -2.5) * (
+    0.01275 * Math.exp(-2239.1 / T) / (frO + (f * f) / frO) +
+    0.1068 * Math.exp(-3352.0 / T) / (frN + (f * f) / frN)
+  );
+  let alpha = 8.686 * f * f * (term1 + term2); // dB/m
+
+  // Add particulate / smoke scattering & viscous drag loss
+  alpha += (params.smoke / 100) * (0.35 + 0.025 * params.freq);
+
+  const airLoss100 = alpha * MAX_DIST_M;
+  const geomLoss100 = 20 * Math.log10(MAX_DIST_M / 1.0); // relative to 1m
+  const spl100 = params.spl - geomLoss100 - airLoss100;
+
+  return { alpha, speed, airLoss100, geomLoss100, spl100 };
+}
+
+function firePulse() {
+  pulses.push({ dist: 0, birth: simTime });
+  lastPulseTime = simTime;
+}
+
+function toggleAuto() {
+  autoPing = !autoPing;
+  const btn = document.getElementById('btn-auto');
+  btn.textContent = autoPing ? 'Auto-Ping: ON' : 'Auto-Ping: OFF';
+  btn.classList.toggle('active', autoPing);
+}
+
+function applyPreset(name) {
+  document.querySelectorAll('.presets button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + name).classList.add('active');
+  if (name === 'lab') {
+    setSlider('s-freq', 21); setSlider('s-spl', 120); setSlider('s-hum', 45);
+    setSlider('s-temp', 20); setSlider('s-smoke', 0); setSlider('s-cone', 16);
+  } else if (name === 'humid') {
+    setSlider('s-freq', 28); setSlider('s-spl', 122); setSlider('s-hum', 88);
+    setSlider('s-temp', 32); setSlider('s-smoke', 5); setSlider('s-cone', 18);
+  } else if (name === 'smoke') {
+    setSlider('s-freq', 34); setSlider('s-spl', 126); setSlider('s-hum', 25);
+    setSlider('s-temp', 72); setSlider('s-smoke', 82); setSlider('s-cone', 22);
+  }
+  syncUI();
+  buildVoxels();
+}
+
+function setSlider(id, val) {
+  document.getElementById(id).value = val;
+}
+
+function syncUI() {
+  params.freq = parseFloat(document.getElementById('s-freq').value);
+  params.spl = parseFloat(document.getElementById('s-spl').value);
+  params.hum = parseFloat(document.getElementById('s-hum').value);
+  params.temp = parseFloat(document.getElementById('s-temp').value);
+  params.smoke = parseFloat(document.getElementById('s-smoke').value);
+  params.cone = parseFloat(document.getElementById('s-cone').value);
+  params.amp = parseFloat(document.getElementById('s-amp').value);
+  params.coolTau = parseFloat(document.getElementById('s-cool').value);
+  params.simSpeed = parseFloat(document.getElementById('s-simspeed').value);
+
+  document.getElementById('v-freq').textContent = params.freq.toFixed(1) + ' kHz';
+  document.getElementById('v-spl').textContent = params.spl + ' dB';
+  document.getElementById('v-hum').textContent = params.hum + '%';
+  document.getElementById('v-temp').textContent = params.temp + '°C';
+  document.getElementById('v-smoke').textContent = params.smoke + '%';
+  document.getElementById('v-cone').textContent = params.cone + '°';
+  document.getElementById('v-amp').textContent = params.amp.toFixed(1) + 'x';
+  document.getElementById('v-cool').textContent = params.coolTau.toFixed(2) + ' s';
+  document.getElementById('v-simspeed').textContent = params.simSpeed.toFixed(2) + 'x';
+
+  const phys = computePhysics();
+  document.getElementById('m-alpha').textContent = phys.alpha.toFixed(2) + ' dB/m';
+  document.getElementById('m-loss100').textContent = phys.airLoss100.toFixed(1) + ' dB';
+  document.getElementById('m-spl100').textContent = phys.spl100.toFixed(1) + ' dB';
+  document.getElementById('m-speed').textContent = phys.speed.toFixed(1) + ' m/s';
+}
+
+document.querySelectorAll('input[type="range"]').forEach(el => {
+  el.addEventListener('input', () => {
+    const prevCone = params.cone;
+    syncUI();
+    if (params.cone !== prevCone) buildVoxels();
+  });
+});
+
+// 3D Projection helper
+function project3D(x, y, z, w, h) {
+  // Center z around mid-beam (15.24m)
+  const cz = z - MAX_DIST_M * 0.5;
+  const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+  const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+
+  // Rotate Y (yaw)
+  const x1 = x * cy - cz * sy;
+  const z1 = x * sy + cz * cy;
+
+  // Rotate X (pitch)
+  const y2 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+
+  const fov = 560 * camZoom;
+  const depth = z2 + 34;
+  if (depth <= 1) return null;
+  const scale = fov / depth;
+  return {
+    px: w * 0.5 + x1 * scale,
+    py: h * 0.5 - y2 * scale,
+    scale,
+    depth
+  };
+}
+
+// Color interpolation: Quiescent Cyan (#38bdf8) -> Active Absorbing Orange (#ff6a00 / #fb923c)
+function getVoxelColor(heat, vibMag) {
+  const h = Math.max(0, Math.min(1, heat));
+  // Smooth ease so any energy transfer pops clearly as warm orangish
+  const t = Math.pow(h, 0.72);
+  const r = Math.round(56 * (1 - t) + 255 * t);
+  const g = Math.round(189 * (1 - t) + 122 * t);
+  const b = Math.round(248 * (1 - t) + 18 * t);
+  const alpha = 0.55 + 0.45 * Math.max(t, Math.min(1, vibMag * 2));
+  return { r, g, b, alpha, t };
+}
+
+function updateSimulation(dt) {
+  const phys = computePhysics();
+  const effectiveSpeed = phys.speed * params.simSpeed * 0.25; // Visual wave speed (m/s)
+  simTime += dt;
+
+  if (autoPing && (simTime - lastPulseTime) > 1.55) {
+    firePulse();
+  }
+
+  // Advance chirp wavefronts
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    pulses[i].dist += effectiveSpeed * dt;
+    if (pulses[i].dist > MAX_DIST_M + 3.0) {
+      pulses.splice(i, 1);
+    }
+  }
+
+  // Absorption coupling factor: higher alpha -> voxels siphon more energy & turn more strongly orange
+  const absorptionFactor = Math.min(1.0, 0.28 + phys.alpha * 0.65);
+  const wavePacketWidth = 1.65; // meters thickness of chirp packet
+
+  let totalHeat = 0;
+
+  for (let i = 0; i < voxels.length; i++) {
+    const v = voxels[i];
+
+    // Check interaction with every active wavefront
+    for (let p = 0; p < pulses.length; p++) {
+      const dFront = v.z0 - pulses[p].dist;
+      if (Math.abs(dFront) < wavePacketWidth) {
+        // Remaining wave energy fraction at distance z0
+        const attenLinear = Math.pow(10, -(phys.alpha * v.z0) / 20);
+        const envelope = Math.exp(-(dFront * dFront) / (0.65 * 0.65));
+        const carrier = Math.sin(dFront * 5.2 + v.phase);
+
+        // Energy taken from the signal by this voxel
+        const energyTaken = envelope * attenLinear * absorptionFactor;
+
+        // Impulse longitudinal + radial vibration
+        const force = carrier * energyTaken * 22.0 * params.amp;
+        v.vz += force * dt * 18;
+        const rLen = Math.hypot(v.x0, v.y0) + 0.001;
+        v.vx += (v.x0 / rLen) * force * 0.45 * dt * 18;
+        v.vy += (v.y0 / rLen) * force * 0.45 * dt * 18;
+
+        // Temporarily boost voxel thermal/orange state as it absorbs wave energy
+        const targetHeat = Math.min(1.0, energyTaken * 1.65);
+        if (targetHeat > v.heat) {
+          v.heat = Math.min(1.0, v.heat + (targetHeat - v.heat) * Math.min(1, dt * 18));
+        }
+      }
+    }
+
+    // Spring-damper restoring force back to equilibrium lattice position
+    const kSpring = 42.0;
+    const damping = 5.2;
+    v.vx += (-kSpring * v.dx - damping * v.vx) * dt;
+    v.vy += (-kSpring * v.dy - damping * v.vy) * dt;
+    v.vz += (-kSpring * v.dz - damping * v.vz) * dt;
+
+    v.dx += v.vx * dt;
+    v.dy += v.vy * dt;
+    v.dz += v.vz * dt;
+
+    // Temporary orangish state decays smoothly back to quiescent cyan after wave passes
+    v.heat *= Math.exp(-dt / Math.max(0.08, params.coolTau));
+    totalHeat += v.heat;
+  }
+
+  const avgHeatPct = Math.min(100, (totalHeat / voxels.length) * 260);
+  document.getElementById('plot-readout').textContent =
+    `Active Absorbed Voxel Energy: ${avgHeatPct.toFixed(1)}% (Orange Thermal State)`;
+}
+
+function render3D() {
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width || canvas.height !== rect.height) {
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+  }
+  const w = canvas.width;
+  const h = canvas.height;
+
+  ctx.fillStyle = '#0b0f17';
+  ctx.fillRect(0, 0, w, h);
+
+  // Draw transducer origin & 100 ft target plane wireframe
+  const originP = project3D(0, 0, 0, w, h);
+  const coneRad = (params.cone * Math.PI / 180) * 0.5;
+  const endR = MAX_DIST_M * Math.tan(coneRad);
+
+  // Cone boundary rays
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+  ctx.lineWidth = 1;
+  if (originP) {
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const ep = project3D(Math.cos(a) * endR, Math.sin(a) * endR, MAX_DIST_M, w, h);
+      if (ep) {
+        ctx.beginPath();
+        ctx.moveTo(originP.px, originP.py);
+        ctx.lineTo(ep.px, ep.py);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Distance rings at 25, 50, 75, 100 ft
+  [0.25, 0.5, 0.75, 1.0].forEach((f, idx) => {
+    const z = f * MAX_DIST_M;
+    const r = Math.max(0.35, z * Math.tan(coneRad));
+    ctx.beginPath();
+    ctx.strokeStyle = idx === 3 ? 'rgba(52, 211, 153, 0.35)' : 'rgba(148, 163, 184, 0.12)';
+    for (let s = 0; s <= 32; s++) {
+      const a = (s / 32) * Math.PI * 2;
+      const p = project3D(Math.cos(a) * r, Math.sin(a) * r, z, w, h);
+      if (!p) continue;
+      if (s === 0) ctx.moveTo(p.px, p.py);
+      else ctx.lineTo(p.px, p.py);
+    }
+    ctx.stroke();
+  });
+
+  // Active chirp wavefront rings
+  pulses.forEach(pulse => {
+    if (pulse.dist <= MAX_DIST_M) {
+      const r = Math.max(0.35, pulse.dist * Math.tan(coneRad));
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(255, 138, 36, 0.75)';
+      ctx.lineWidth = 2;
+      for (let s = 0; s <= 36; s++) {
+        const a = (s / 36) * Math.PI * 2;
+        const p = project3D(Math.cos(a) * r, Math.sin(a) * r, pulse.dist, w, h);
+        if (!p) continue;
+        if (s === 0) ctx.moveTo(p.px, p.py);
+        else ctx.lineTo(p.px, p.py);
+      }
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  });
+
+  // Project and depth-sort air voxels
+  const projected = [];
+  for (let i = 0; i < voxels.length; i++) {
+    const v = voxels[i];
+    const x = v.x0 + v.dx;
+    const y = v.y0 + v.dy;
+    const z = v.z0 + v.dz;
+    const p = project3D(x, y, z, w, h);
+    if (!p) continue;
+    const vibMag = Math.hypot(v.dx, v.dy, v.dz);
+    projected.push({ p, heat: v.heat, vibMag, x0: v.x0, y0: v.y0, z0: v.z0 });
+  }
+  projected.sort((a, b) => b.p.depth - a.p.depth);
+
+  // Render voxels
+  for (let i = 0; i < projected.length; i++) {
+    const item = projected[i];
+    const { p, heat, vibMag } = item;
+    const col = getVoxelColor(heat, vibMag);
+    const radius = Math.max(2.1, (0.16 + heat * 0.14) * p.scale);
+
+    // Draw subtle displacement tether when vibrating strongly
+    if (vibMag > 0.03) {
+      const p0 = project3D(item.x0, item.y0, item.z0, w, h);
+      if (p0) {
+        ctx.strokeStyle = `rgba(${col.r}, ${col.g}, ${col.b}, 0.45)`;
+        ctx.beginPath();
+        ctx.moveTo(p0.px, p0.py);
+        ctx.lineTo(p.px, p.py);
+        ctx.stroke();
+      }
+    }
+
+    // Soft thermal halo when voxel is temporarily orangish from absorbing signal energy
+    if (heat > 0.08) {
+      ctx.fillStyle = `rgba(255, 115, 15, ${heat * 0.28})`;
+      ctx.beginPath();
+      ctx.arc(p.px, p.py, radius * (1.8 + heat * 0.9), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Core air voxel sphere
+    ctx.fillStyle = `rgba(${col.r}, ${col.g}, ${col.b}, ${col.alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.px, p.py, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Draw Ultrasonic Array Emitter at Origin
+  if (originP) {
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(originP.px, originP.py, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('Acoustic Array (0 ft)', originP.px + 10, originP.py + 4);
+  }
+
+  const targetP = project3D(0, endR + 0.6, MAX_DIST_M, w, h);
+  if (targetP) {
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('100 ft Boundary (30.5 m)', targetP.px - 55, targetP.py - 6);
+  }
+}
+
+function renderPlot() {
+  const rect = plotCanvas.getBoundingClientRect();
+  if (plotCanvas.width !== rect.width || plotCanvas.height !== rect.height) {
+    plotCanvas.width = rect.width;
+    plotCanvas.height = rect.height;
+  }
+  const w = plotCanvas.width;
+  const h = plotCanvas.height;
+  pctx.clearRect(0, 0, w, h);
+
+  const phys = computePhysics();
+  const padL = 38, padR = 14, padT = 10, padB = 20;
+  const gw = w - padL - padR;
+  const gh = h - padT - padB;
+
+  // Axes
+  pctx.strokeStyle = '#263248';
+  pctx.lineWidth = 1;
+  pctx.beginPath();
+  pctx.moveTo(padL, padT);
+  pctx.lineTo(padL, padT + gh);
+  pctx.lineTo(padL + gw, padT + gh);
+  pctx.stroke();
+
+  // Labels
+  pctx.fillStyle = '#64748b';
+  pctx.font = '10px sans-serif';
+  pctx.fillText('100%', 4, padT + 8);
+  pctx.fillText('0%', 14, padT + gh);
+  pctx.fillText('0 ft', padL, h - 5);
+  pctx.fillText('50 ft', padL + gw * 0.5 - 10, h - 5);
+  pctx.fillText('100 ft', padL + gw - 24, h - 5);
+
+  // Curve 1: Ideal lossless medium (100% energy retained)
+  pctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+  pctx.setLineDash([4, 4]);
+  pctx.beginPath();
+  pctx.moveTo(padL, padT);
+  pctx.lineTo(padL + gw, padT);
+  pctx.stroke();
+  pctx.setLineDash([]);
+
+  // Curve 2: Remaining wave energy after voxel absorption exp(-alpha_lin * z)
+  pctx.strokeStyle = '#fb923c';
+  pctx.lineWidth = 2;
+  pctx.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const f = i / 80;
+    const z = f * MAX_DIST_M;
+    const energyFrac = Math.pow(10, -(phys.alpha * z) / 10);
+    const x = padL + f * gw;
+    const y = padT + gh * (1 - energyFrac);
+    if (i === 0) pctx.moveTo(x, y);
+    else pctx.lineTo(x, y);
+  }
+  pctx.stroke();
+
+  // Plot active pulse markers on curve
+  pulses.forEach(p => {
+    if (p.dist <= MAX_DIST_M) {
+      const f = p.dist / MAX_DIST_M;
+      const energyFrac = Math.pow(10, -(phys.alpha * p.dist) / 10);
+      const x = padL + f * gw;
+      const y = padT + gh * (1 - energyFrac);
+      pctx.fillStyle = '#ff7b00';
+      pctx.beginPath();
+      pctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      pctx.fill();
+    }
+  });
+}
+
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  updateSimulation(dt);
+  render3D();
+  renderPlot();
+  requestAnimationFrame(loop);
+}
+
+syncUI();
+buildVoxels();
+firePulse();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

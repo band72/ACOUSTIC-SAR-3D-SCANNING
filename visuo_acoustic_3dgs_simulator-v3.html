@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>100 ft Visuo-Acoustic 3DGS-SLAM Interactive Simulator (v3)</title>
+<style>
+  :root {
+    --bg-dark: #0b0f19;
+    --panel-bg: #131a2a;
+    --border-color: #243049;
+    --accent-cyan: #00e5ff;
+    --accent-amber: #ffab00;
+    --accent-purple: #d500f9;
+    --accent-green: #00e676;
+    --accent-red: #ff3d00;
+    --text-main: #e2e8f0;
+    --text-muted: #8b9bb4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  /* Sidebar Controls */
+  #sidebar {
+    width: 390px;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 16px;
+    gap: 13px;
+  }
+  .header h1 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    letter-spacing: 0.4px;
+  }
+  .header p {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+  .section {
+    background: rgba(11, 15, 25, 0.65);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 11px 12px;
+  }
+  .section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--accent-cyan);
+    font-weight: 700;
+    margin-bottom: 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  /* Resolution Hero Card */
+  .res-hero {
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.08), rgba(0, 230, 118, 0.08));
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-radius: 8px;
+    padding: 11px 12px;
+  }
+  .res-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .res-box {
+    background: rgba(11, 15, 25, 0.85);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px;
+    text-align: center;
+  }
+  .res-box .res-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    display: block;
+    margin-bottom: 2px;
+  }
+  .res-box .res-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent-green);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .res-box .res-in {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    margin-top: 1px;
+  }
+  .res-box .res-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    display: block;
+    margin-top: 3px;
+  }
+  .res-footer {
+    margin-top: 7px;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    padding-top: 5px;
+  }
+  /* Scenario Presets Card */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .btn-preset {
+    padding: 8px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: #1a2336;
+    color: var(--text-main);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .btn-preset:hover {
+    border-color: var(--accent-cyan);
+  }
+  .btn-preset.normal-preset.active {
+    background: rgba(0, 229, 255, 0.15);
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+  }
+  .btn-preset.fire-preset {
+    border-color: rgba(255, 61, 0, 0.45);
+    color: #ff9e80;
+  }
+  .btn-preset.fire-preset:hover,
+  .btn-preset.fire-preset.active {
+    background: linear-gradient(135deg, rgba(255, 61, 0, 0.25), rgba(255, 171, 0, 0.2));
+    border-color: var(--accent-red);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(255, 61, 0, 0.35);
+  }
+  .control-group {
+    margin-bottom: 9px;
+  }
+  .control-group:last-child { margin-bottom: 0; }
+  .control-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 3px;
+  }
+  .control-label span.val {
+    color: var(--accent-amber);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent-cyan);
+    cursor: pointer;
+    height: 5px;
+    background: #243049;
+    border-radius: 3px;
+  }
+  select.cam-select {
+    width: 100%;
+    background: #1a2336;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4.5px 0;
+    font-size: 11.5px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-row input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent-green);
+    cursor: pointer;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+  button.ctrl-btn {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: #1a2336;
+    color: var(--text-main);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  button.ctrl-btn:hover {
+    background: #24314d;
+    border-color: var(--accent-cyan);
+  }
+  button.ctrl-btn.active {
+    background: rgba(0, 229, 255, 0.16);
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+  }
+  /* Main Viewport */
+  #main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  #telemetry-bar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    padding: 10px 16px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border-color);
+  }
+  .stat-card {
+    background: rgba(11, 15, 25, 0.7);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+  .stat-card .label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+  .stat-card .value {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent-green);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  #canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  #legend {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    background: rgba(19, 26, 42, 0.92);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .legend-item:last-child { margin-bottom: 0; }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  #hint {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    background: rgba(19, 26, 42, 0.88);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+  #hazard-banner {
+    display: none;
+    position: absolute;
+    top: 48px;
+    left: 16px;
+    background: rgba(255, 61, 0, 0.9);
+    color: #fff;
+    border: 1px solid #ffab00;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(255, 61, 0, 0.45);
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="header">
+    <h1>Visuo-Acoustic 3DGS-SLAM</h1>
+    <p>100 ft Indoor Building &amp; Outdoor Parking Lot Simulator</p>
+  </div>
+
+  <!-- FINAL FUSED RESOLUTION IN CM & INCHES -->
+  <div class="res-hero">
+    <div class="section-title" style="margin-bottom: 2px;">
+      <span>Final Fused 3DGS Resolution</span>
+      <span id="res-eval-tag" style="color: var(--accent-amber);">@ 100 ft (30.5 m)</span>
+    </div>
+    <div class="res-grid">
+      <div class="res-box">
+        <span class="res-label">Horizontal (&Delta;X)</span>
+        <span class="res-val" id="res-horiz-cm">5.6 cm</span>
+        <span class="res-in" id="res-horiz-in">(2.20 in)</span>
+        <span class="res-sub" id="res-horiz-raw">Raw Sonar: 535 cm (210.6 in)</span>
+      </div>
+      <div class="res-box">
+        <span class="res-label">Vertical (&Delta;Y)</span>
+        <span class="res-val" id="res-vert-cm">6.3 cm</span>
+        <span class="res-in" id="res-vert-in">(2.48 in)</span>
+        <span class="res-sub" id="res-vert-raw">Raw Sonar: 810 cm (318.9 in)</span>
+      </div>
+    </div>
+    <div class="res-footer">
+      <span id="res-depth-cm">Depth (&Delta;Z): 1.9 cm (0.75 in)</span>
+      <span id="res-mode-badge" style="color: var(--accent-green); font-weight: 700;">Fused Visuo-Acoustic</span>
+    </div>
+  </div>
+
+  <!-- ENVIRONMENT & HAZARD PRESETS -->
+  <div class="section">
+    <div class="section-title">Environment Presets</div>
+    <div class="preset-grid">
+      <button class="btn-preset normal-preset active" id="preset-clear" onclick="applyPreset('clear')">
+        &#9728; Clear Daylight
+      </button>
+      <button class="btn-preset fire-preset" id="preset-smoke-fire" onclick="applyPreset('smoke_fire')">
+        &#128293; Smoke &amp; Fire
+      </button>
+    </div>
+  </div>
+
+  <!-- OPTICS & EVALUATION DISTANCE -->
+  <div class="section">
+    <div class="section-title">Optics &amp; Evaluation Range</div>
+    <div class="control-group">
+      <div class="control-label"><span>Target Evaluation Distance</span><span class="val" id="val-evaldist">100 ft (30.5 m)</span></div>
+      <input type="range" id="sl-evaldist" min="10" max="120" value="100" step="5">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Horizontal Beamwidth (&theta;<sub>H</sub>)</span><span class="val" id="val-beam">10&deg; (16-ch)</span></div>
+      <input type="range" id="sl-beam" min="4" max="30" value="10" step="1">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Vertical Beamwidth (&theta;<sub>V</sub>)</span><span class="val" id="val-vbeam">15&deg;</span></div>
+      <input type="range" id="sl-vbeam" min="5" max="40" value="15" step="1">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Video Camera Sensor</span><span class="val" id="val-cam">1080p / 70&deg; FOV</span></div>
+      <select id="sel-cam" class="cam-select">
+        <option value="720">720p HD (1280&times;720, 80&deg; FOV)</option>
+        <option value="1080" selected>1080p FHD (1920&times;1080, 70&deg; FOV)</option>
+        <option value="2160">4K UHD (3840&times;2160, 65&deg; FOV)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ACOUSTIC & ENVIRONMENT PARAMETERS -->
+  <div class="section">
+    <div class="section-title">Acoustic &amp; Environment</div>
+    <div class="control-group">
+      <div class="control-label"><span>Max Acoustic Range</span><span class="val" id="val-range">100 ft (30.5 m)</span></div>
+      <input type="range" id="sl-range" min="30" max="120" value="100" step="5">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Chirp Carrier Frequency</span><span class="val" id="val-freq">21 kHz</span></div>
+      <input type="range" id="sl-freq" min="15" max="40" value="21" step="1">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Robot Speed</span><span class="val" id="val-speed">1.2 m/s</span></div>
+      <input type="range" id="sl-speed" min="0" max="3.0" value="1.2" step="0.1">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Visibility (Light / Smoke)</span><span class="val" id="val-light">100%</span></div>
+      <input type="range" id="sl-light" min="0" max="100" value="100" step="5">
+    </div>
+    <div class="control-group">
+      <div class="control-label"><span>Ambient Temp (c<sub>air</sub>)</span><span class="val" id="val-temp">20&deg;C (343.2 m/s)</span></div>
+      <input type="range" id="sl-temp" min="-10" max="120" value="20" step="1">
+    </div>
+  </div>
+
+  <!-- 3DGS WAVE MODULES -->
+  <div class="section">
+    <div class="section-title">3DGS &amp; Wave Physics Modules</div>
+    <div class="toggle-row">
+      <span>NLOS Around-Corner Mapping</span>
+      <input type="checkbox" id="chk-nlos" checked>
+    </div>
+    <div class="toggle-row">
+      <span>Doppler 4D Dynamic Separation</span>
+      <input type="checkbox" id="chk-doppler" checked>
+    </div>
+    <div class="toggle-row">
+      <span>Material Fingerprinting (&rho;, m<sub>i</sub>)</span>
+      <input type="checkbox" id="chk-mat" checked>
+    </div>
+    <div class="toggle-row">
+      <span>T<sub>tx</sub>/T<sub>rx</sub> Motion Compensation</span>
+      <input type="checkbox" id="chk-motion" checked>
+    </div>
+    <div class="toggle-row">
+      <span>Free-Space Cone Carving</span>
+      <input type="checkbox" id="chk-carve" checked>
+    </div>
+  </div>
+
+  <!-- NAVIGATION CONTROLS -->
+  <div class="section">
+    <div class="section-title">Robot Control</div>
+    <div class="btn-row">
+      <button id="btn-patrol" class="ctrl-btn active">Auto Patrol</button>
+      <button id="btn-reset" class="ctrl-btn">Reset Map</button>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="telemetry-bar">
+    <div class="stat-card">
+      <div class="label">Current Zone</div>
+      <div class="value" id="stat-zone" style="color: var(--accent-cyan);">Indoor Lobby</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Max Echo ToF</div>
+      <div class="value" id="stat-tof">177.7 ms</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">100 ft Link SNR</div>
+      <div class="value" id="stat-snr">+21.4 dB</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Tx/Rx Shift</div>
+      <div class="value" id="stat-shift">0.0 cm</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Active Gaussians</div>
+      <div class="value" id="stat-gauss">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">SLAM Mode</div>
+      <div class="value" id="stat-mode">Visuo-Acoustic</div>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <div id="hint">Click or drag anywhere on map (or use WASD / Arrow keys) to steer robot</div>
+    <div id="hazard-banner">&#128293; SMOKE &amp; FIRE MODE ACTIVE: Heavy Smoke (8% Vis) | 78&deg;C Thermal Plume | Acoustic Flash Engaged</div>
+    <canvas id="simCanvas"></canvas>
+    <div id="legend">
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> Concrete / Asphalt Gaussian</div>
+      <div class="legend-item"><span class="dot" style="background:#a78bfa;"></span> Glass Curtain Wall (Acoustic Anchor)</div>
+      <div class="legend-item"><span class="dot" style="background:#fbbf24;"></span> Drywall / Parked Vehicle</div>
+      <div class="legend-item"><span class="dot" style="background:#d500f9;"></span> NLOS 2nd-Bounce Around-Corner Splat</div>
+      <div class="legend-item"><span class="dot" style="background:#ff3d00;"></span> Doppler 4D Dynamic Target / Fire Core</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+// World dimensions in feet: 240 ft wide x 140 ft tall
+const WORLD_W = 240;
+const WORLD_H = 140;
+
+// UI State
+const state = {
+  evalDistFt: 100,
+  maxRangeFt: 100,
+  freqKhz: 21,
+  beamDeg: 10,
+  vBeamDeg: 15,
+  camRes: 1080,
+  speedMs: 1.2,
+  lighting: 100,
+  tempC: 20,
+  nlos: true,
+  doppler: true,
+  material: true,
+  motionComp: true,
+  carving: true,
+  autoPatrol: true,
+  smokeFireActive: false
+};
+
+// Smoke particles & fire hazards for Smoke & Fire preset
+const fireSources = [
+  { x: 66, y: 36, r: 6.5, label: 'Electrical Fire' },
+  { x: 162, y: 46, r: 8.0, label: 'Vehicle Fire' }
+];
+const smokeParticles = Array.from({ length: 85 }, (_, i) => ({
+  x: (i * 29) % WORLD_W,
+  y: (i * 19) % WORLD_H,
+  r: 8 + (i % 12),
+  vx: 0.03 + (i % 5) * 0.01,
+  vy: -0.02 + (i % 4) * 0.012,
+  phase: i * 0.7
+}));
+
+function applyPreset(mode) {
+  const btnClear = document.getElementById('preset-clear');
+  const btnFire = document.getElementById('preset-smoke-fire');
+  const banner = document.getElementById('hazard-banner');
+
+  if (mode === 'smoke_fire') {
+    state.smokeFireActive = true;
+    state.lighting = 8;
+    state.tempC = 78;
+    state.freqKhz = 19;
+    state.nlos = true;
+    state.doppler = true;
+    state.material = true;
+    state.motionComp = true;
+    state.carving = true;
+
+    document.getElementById('sl-light').value = 8;
+    document.getElementById('sl-temp').value = 78;
+    document.getElementById('sl-freq').value = 19;
+    document.getElementById('chk-nlos').checked = true;
+    document.getElementById('chk-doppler').checked = true;
+    document.getElementById('chk-mat').checked = true;
+    document.getElementById('chk-motion').checked = true;
+    document.getElementById('chk-carve').checked = true;
+
+    btnFire.classList.add('active');
+    btnClear.classList.remove('active');
+    banner.style.display = 'block';
+  } else {
+    state.smokeFireActive = false;
+    state.lighting = 100;
+    state.tempC = 20;
+    state.freqKhz = 21;
+
+    document.getElementById('sl-light').value = 100;
+    document.getElementById('sl-temp').value = 20;
+    document.getElementById('sl-freq').value = 21;
+
+    btnClear.classList.add('active');
+    btnFire.classList.remove('active');
+    banner.style.display = 'none';
+  }
+  updateCalculations();
+}
+
+// Compute Final Horizontal & Vertical Fused Resolution in cm AND inches
+function computeResolutionMetrics() {
+  const distM = state.evalDistFt * 0.3048;
+  const hBeamRad = (state.beamDeg * Math.PI) / 180;
+  const vBeamRad = (state.vBeamDeg * Math.PI) / 180;
+
+  // Raw acoustic footprint in cm
+  const rawHorizCm = 2 * distM * Math.tan(hBeamRad / 2) * 100;
+  const rawVertCm  = 2 * distM * Math.tan(vBeamRad / 2) * 100;
+
+  // Camera pixel footprint in cm (using multi-frame 3DGS patch size ~2.5 px)
+  let pxW = 1920, pxH = 1080, hFovDeg = 70;
+  if (state.camRes === 720)  { pxW = 1280; pxH = 720;  hFovDeg = 80; }
+  if (state.camRes === 2160) { pxW = 3840; pxH = 2160; hFovDeg = 65; }
+
+  const hFovRad = (hFovDeg * Math.PI) / 180;
+  const vFovRad = 2 * Math.atan(Math.tan(hFovRad / 2) * (pxH / pxW));
+
+  const visPatchPx = 2.5;
+  const visHorizCm = ((2 * distM * Math.tan(hFovRad / 2)) / pxW) * visPatchPx * 100;
+  const visVertCm  = ((2 * distM * Math.tan(vFovRad / 2)) / pxH) * visPatchPx * 100;
+
+  // Visual fusion confidence depends on visibility (lighting/smoke) and free-space carving
+  const lightNorm = state.lighting / 100;
+  const visWeight = state.carving ? Math.pow(lightNorm, 0.55) : Math.pow(lightNorm, 0.85) * 0.45;
+
+  // Harmonic / covariance precision fusion
+  const wA = 1 / Math.max(rawHorizCm, 1);
+  const wV = visWeight / Math.max(visHorizCm, 0.1);
+  const fusedHorizCm = 1 / (wA + wV);
+
+  const wAv = 1 / Math.max(rawVertCm, 1);
+  const wVv = visWeight / Math.max(visVertCm, 0.1);
+  const fusedVertCm = 1 / (wAv + wVv);
+
+  // Depth resolution from chirp bandwidth (6 kHz -> ~2.86 cm raw -> ~1.9 cm fused)
+  const cAir = 331.3 + 0.606 * state.tempC;
+  const rawDepthCm = (cAir / (2 * 6000)) * 100;
+  const fusedDepthCm = rawDepthCm * (1 - 0.35 * visWeight);
+
+  return {
+    fusedHorizCm,
+    fusedVertCm,
+    fusedHorizIn: fusedHorizCm / 2.54,
+    fusedVertIn: fusedVertCm / 2.54,
+    rawHorizCm,
+    rawVertCm,
+    rawHorizIn: rawHorizCm / 2.54,
+    rawVertIn: rawVertCm / 2.54,
+    fusedDepthCm,
+    fusedDepthIn: fusedDepthCm / 2.54,
+    visWeight
+  };
+}
+
+// Bind Sliders & Controls
+function bindSlider(id, stateKey, labelId, formatter) {
+  const el = document.getElementById(id);
+  const lbl = document.getElementById(labelId);
+  el.addEventListener('input', () => {
+    state[stateKey] = parseFloat(el.value);
+    lbl.innerHTML = formatter(state[stateKey]);
+    updateCalculations();
+  });
+}
+
+bindSlider('sl-evaldist', 'evalDistFt', 'val-evaldist', v => `${v} ft (${(v*0.3048).toFixed(1)} m)`);
+bindSlider('sl-beam', 'beamDeg', 'val-beam', v => `${v}&deg; (${Math.round(160/v)}-ch)`);
+bindSlider('sl-vbeam', 'vBeamDeg', 'val-vbeam', v => `${v}&deg;`);
+bindSlider('sl-range', 'maxRangeFt', 'val-range', v => `${v} ft (${(v*0.3048).toFixed(1)} m)`);
+bindSlider('sl-freq', 'freqKhz', 'val-freq', v => `${v} kHz`);
+bindSlider('sl-speed', 'speedMs', 'val-speed', v => `${v.toFixed(1)} m/s`);
+bindSlider('sl-light', 'lighting', 'val-light', v => v < 25 ? `${v}% (Smoke/Dark)` : `${v}%`);
+bindSlider('sl-temp', 'tempC', 'val-temp', v => {
+  const c = 331.3 + 0.606 * v;
+  return `${v}&deg;C (${c.toFixed(1)} m/s)`;
+});
+
+document.getElementById('sel-cam').addEventListener('change', (e) => {
+  state.camRes = parseInt(e.target.value, 10);
+  const labels = {
+    720: '720p / 80&deg; FOV',
+    1080: '1080p / 70&deg; FOV',
+    2160: '4K / 65&deg; FOV'
+  };
+  document.getElementById('val-cam').innerHTML = labels[state.camRes];
+  updateCalculations();
+});
+
+['nlos', 'doppler', 'material', 'motionComp', 'carving'].forEach((key, idx) => {
+  const ids = ['chk-nlos', 'chk-doppler', 'chk-mat', 'chk-motion', 'chk-carve'];
+  document.getElementById(ids[idx]).addEventListener('change', (e) => {
+    state[key] = e.target.checked;
+    updateCalculations();
+  });
+});
+
+document.getElementById('btn-patrol').addEventListener('click', (e) => {
+  state.autoPatrol = !state.autoPatrol;
+  e.target.classList.toggle('active', state.autoPatrol);
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  gaussians.clear();
+  nlosGaussians.clear();
+});
+
+// Building (x: 10..115 ft) & Outdoor Parking Lot (x: 115..235 ft)
+const walls = [
+  // Outer building shell (Concrete)
+  { x1: 10, y1: 12, x2: 115, y2: 12, mat: 'concrete' },
+  { x1: 10, y1: 12, x2: 10,  y2: 128, mat: 'concrete' },
+  { x1: 10, y1: 128, x2: 115, y2: 128, mat: 'concrete' },
+  // East building facade: Glass curtain wall + wide garage/lobby opening (y: 62..82)
+  { x1: 115, y1: 12, x2: 115, y2: 62, mat: 'glass' },
+  { x1: 115, y1: 82, x2: 115, y2: 128, mat: 'glass' },
+  // Interior L-shaped blind corridors (Drywall)
+  { x1: 42, y1: 12, x2: 42, y2: 52, mat: 'drywall' },
+  { x1: 42, y1: 52, x2: 78, y2: 52, mat: 'drywall' },
+  { x1: 42, y1: 88, x2: 85, y2: 88, mat: 'drywall' },
+  { x1: 85, y1: 88, x2: 85, y2: 128, mat: 'drywall' },
+  // Outdoor Parking Lot perimeter fence/walls
+  { x1: 115, y1: 12, x2: 232, y2: 12, mat: 'concrete' },
+  { x1: 232, y1: 12, x2: 232, y2: 128, mat: 'concrete' },
+  { x1: 115, y1: 128, x2: 232, y2: 128, mat: 'concrete' },
+  // Static Parked Cars in Parking Lot (Metal/Glass)
+  { x1: 145, y1: 20, x2: 162, y2: 20, mat: 'vehicle' },
+  { x1: 162, y1: 20, x2: 162, y2: 29, mat: 'vehicle' },
+  { x1: 162, y1: 29, x2: 145, y2: 29, mat: 'vehicle' },
+  { x1: 145, y1: 29, x2: 145, y2: 20, mat: 'vehicle' },
+
+  { x1: 185, y1: 20, x2: 202, y2: 20, mat: 'vehicle' },
+  { x1: 202, y1: 20, x2: 202, y2: 29, mat: 'vehicle' },
+  { x1: 202, y1: 29, x2: 185, y2: 29, mat: 'vehicle' },
+  { x1: 185, y1: 29, x2: 185, y2: 20, mat: 'vehicle' },
+
+  { x1: 155, y1: 110, x2: 172, y2: 110, mat: 'vehicle' },
+  { x1: 172, y1: 110, x2: 172, y2: 119, mat: 'vehicle' },
+  { x1: 172, y1: 119, x2: 155, y2: 119, mat: 'vehicle' },
+  { x1: 155, y1: 119, x2: 155, y2: 110, mat: 'vehicle' }
+];
+
+// Dynamic Entities (Indoor pedestrian + Outdoor moving vehicle)
+const dynamicEntities = [
+  { x: 60, y: 70, vx: 0, vy: 0.16, r: 2.2, label: 'Person (Indoor)', minY: 58, maxY: 82 },
+  { x: 215, y: 72, vx: -0.28, vy: 0, r: 4.5, label: 'Moving Car (Lot)', minX: 130, maxX: 222 }
+];
+
+// Robot State
+const robot = {
+  x: 30,
+  y: 70,
+  angle: 0,
+  waypointIdx: 0
+};
+
+const patrolWaypoints = [
+  { x: 30, y: 70 },
+  { x: 96, y: 70 },
+  { x: 135, y: 72 },
+  { x: 195, y: 72 },
+  { x: 135, y: 72 },
+  { x: 96, y: 70 },
+  { x: 96, y: 32 },
+  { x: 96, y: 70 }
+];
+
+// Reconstructed 3DGS Map Storage
+const gaussians = new Map();
+const nlosGaussians = new Map();
+
+// Ray-Segment Intersection
+function castRay(ox, oy, dx, dy, maxDist) {
+  let closestT = maxDist;
+  let hitWall = null;
+  let hitNormal = null;
+
+  for (const w of walls) {
+    const vx = w.x2 - w.x1;
+    const vy = w.y2 - w.y1;
+    const denom = dx * vy - dy * vx;
+    if (Math.abs(denom) < 1e-6) continue;
+
+    const t = ((w.x1 - ox) * vy - (w.y1 - oy) * vx) / denom;
+    const u = ((w.x1 - ox) * dy - (w.y1 - oy) * dx) / denom;
+
+    if (t > 0.5 && t < closestT && u >= 0 && u <= 1) {
+      closestT = t;
+      hitWall = w;
+      const len = Math.hypot(vx, vy);
+      let nx = -vy / len;
+      let ny = vx / len;
+      if (nx * dx + ny * dy > 0) { nx = -nx; ny = -ny; }
+      hitNormal = { x: nx, y: ny };
+    }
+  }
+
+  let hitDynamic = null;
+  for (const d of dynamicEntities) {
+    const fx = ox - d.x;
+    const fy = oy - d.y;
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - d.r * d.r;
+    const disc = b * b - 4 * c;
+    if (disc >= 0) {
+      const t = (-b - Math.sqrt(disc)) / 2;
+      if (t > 0.5 && t < closestT) {
+        closestT = t;
+        hitDynamic = d;
+        hitWall = null;
+      }
+    }
+  }
+
+  return { dist: closestT, wall: hitWall, normal: hitNormal, dynamic: hitDynamic };
+}
+
+// Update Telemetry & Resolution HUD
+function updateCalculations() {
+  // Sync slider labels if changed by preset
+  document.getElementById('val-light').innerHTML = state.lighting < 25 ? `${state.lighting}% (Smoke/Dark)` : `${state.lighting}%`;
+  const cAir = 331.3 + 0.606 * state.tempC;
+  document.getElementById('val-temp').innerHTML = `${state.tempC}&deg;C (${cAir.toFixed(1)} m/s)`;
+  document.getElementById('val-freq').innerHTML = `${state.freqKhz} kHz`;
+
+  const res = computeResolutionMetrics();
+  document.getElementById('res-eval-tag').textContent = `@ ${state.evalDistFt} ft (${(state.evalDistFt*0.3048).toFixed(1)} m)`;
+  document.getElementById('res-horiz-cm').textContent = `${res.fusedHorizCm.toFixed(1)} cm`;
+  document.getElementById('res-horiz-in').textContent = `(${res.fusedHorizIn.toFixed(2)} in)`;
+  document.getElementById('res-vert-cm').textContent  = `${res.fusedVertCm.toFixed(1)} cm`;
+  document.getElementById('res-vert-in').textContent  = `(${res.fusedVertIn.toFixed(2)} in)`;
+  document.getElementById('res-horiz-raw').textContent = `Raw Sonar: ${Math.round(res.rawHorizCm)} cm (${res.rawHorizIn.toFixed(1)} in)`;
+  document.getElementById('res-vert-raw').textContent  = `Raw Sonar: ${Math.round(res.rawVertCm)} cm (${res.rawVertIn.toFixed(1)} in)`;
+  document.getElementById('res-depth-cm').textContent  = `Depth (ΔZ): ${res.fusedDepthCm.toFixed(1)} cm (${res.fusedDepthIn.toFixed(2)} in)`;
+
+  const badge = document.getElementById('res-mode-badge');
+  if (state.lighting < 25) {
+    badge.textContent = 'Acoustic Flash (Smoke/Dark)';
+    badge.style.color = '#ffab00';
+  } else if (!state.carving) {
+    badge.textContent = 'Un-carved Acoustic Prior';
+    badge.style.color = '#ffab00';
+  } else {
+    badge.textContent = 'Fused Visuo-Acoustic';
+    badge.style.color = '#00e676';
+  }
+
+  const maxRangeM = state.maxRangeFt * 0.3048;
+  const tofMs = (2 * maxRangeM / cAir) * 1000;
+
+  const alphaDbM = 0.025 * Math.pow(state.freqKhz / 20, 1.8);
+  const pathLoss = 20 * Math.log10(Math.max(maxRangeM, 1)) + alphaDbM * (2 * maxRangeM);
+  const arrayGain = 10 * Math.log10(Math.max(160 / state.beamDeg, 1));
+  const snr = 56 - pathLoss + arrayGain + 18;
+
+  const shiftCm = state.motionComp ? 0.0 : (state.speedMs * (tofMs / 1000) * 100);
+
+  document.getElementById('stat-tof').textContent = `${tofMs.toFixed(1)} ms`;
+  document.getElementById('stat-snr').textContent = `${snr >= 0 ? '+' : ''}${snr.toFixed(1)} dB`;
+  document.getElementById('stat-snr').style.color = snr > 8 ? '#00e676' : '#ff3d00';
+  document.getElementById('stat-shift').textContent = `${shiftCm.toFixed(1)} cm`;
+  document.getElementById('stat-shift').style.color = shiftCm < 2 ? '#00e676' : '#ffab00';
+
+  const modeEl = document.getElementById('stat-mode');
+  if (state.lighting < 25) {
+    modeEl.textContent = 'Acoustic Flash';
+    modeEl.style.color = '#ffab00';
+  } else {
+    modeEl.textContent = 'Visuo-Acoustic';
+    modeEl.style.color = '#00e676';
+  }
+}
+
+// Keyboard & Pointer Controls
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; state.autoPatrol = false; document.getElementById('btn-patrol').classList.remove('active'); });
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+let dragging = false;
+canvas.addEventListener('mousedown', e => { dragging = true; moveRobotToMouse(e); });
+canvas.addEventListener('mousemove', e => { if (dragging) moveRobotToMouse(e); });
+window.addEventListener('mouseup', () => { dragging = false; });
+
+function moveRobotToMouse(e) {
+  state.autoPatrol = false;
+  document.getElementById('btn-patrol').classList.remove('active');
+  const rect = canvas.getBoundingClientRect();
+  const wx = ((e.clientX - rect.left) / rect.width) * WORLD_W;
+  const wy = ((e.clientY - rect.top) / rect.height) * WORLD_H;
+  robot.angle = Math.atan2(wy - robot.y, wx - robot.x);
+  robot.x = Math.max(14, Math.min(WORLD_W - 14, wx));
+  robot.y = Math.max(16, Math.min(WORLD_H - 16, wy));
+}
+
+function resizeCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Main Simulation Loop
+let lastTime = performance.now();
+function step(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  // Update dynamic entities
+  for (const d of dynamicEntities) {
+    if (d.vy) {
+      d.y += d.vy;
+      if (d.y > d.maxY || d.y < d.minY) d.vy *= -1;
+    }
+    if (d.vx) {
+      d.x += d.vx;
+      if (d.x > d.maxX || d.x < d.minX) d.vx *= -1;
+    }
+  }
+
+  // Update smoke drift when Smoke & Fire preset is active
+  if (state.smokeFireActive) {
+    for (const p of smokeParticles) {
+      p.x = (p.x + p.vx + WORLD_W) % WORLD_W;
+      p.y = (p.y + p.vy + WORLD_H) % WORLD_H;
+      p.phase += dt * 2.2;
+    }
+  }
+
+  // Move Robot
+  const speedFtPerSec = state.speedMs * 3.28084;
+  if (state.autoPatrol && speedFtPerSec > 0) {
+    const wp = patrolWaypoints[robot.waypointIdx];
+    const dx = wp.x - robot.x;
+    const dy = wp.y - robot.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 2.5) {
+      robot.waypointIdx = (robot.waypointIdx + 1) % patrolWaypoints.length;
+    } else {
+      const targetAngle = Math.atan2(dy, dx);
+      robot.angle = targetAngle;
+      robot.x += Math.cos(robot.angle) * speedFtPerSec * dt * 2.5;
+      robot.y += Math.sin(robot.angle) * speedFtPerSec * dt * 2.5;
+    }
+  } else {
+    const moveStep = Math.max(speedFtPerSec, 3.0) * dt * 2.5;
+    if (keys['w'] || keys['arrowup'])    { robot.x += Math.cos(robot.angle) * moveStep; robot.y += Math.sin(robot.angle) * moveStep; }
+    if (keys['s'] || keys['arrowdown'])  { robot.x -= Math.cos(robot.angle) * moveStep; robot.y -= Math.sin(robot.angle) * moveStep; }
+    if (keys['a'] || keys['arrowleft'])  { robot.angle -= 2.4 * dt; }
+    if (keys['d'] || keys['arrowright']) { robot.angle += 2.4 * dt; }
+  }
+
+  document.getElementById('stat-zone').textContent = robot.x < 115 ? 'Indoor Building' : 'Outdoor Parking Lot';
+
+  // Cast Acoustic Cone & Spawn 3D Gaussians
+  const numRays = 28;
+  const halfBeamRad = (state.beamDeg * Math.PI / 180) / 2;
+  const cAir = 331.3 + 0.606 * state.tempC;
+  const res = computeResolutionMetrics();
+
+  for (let i = 0; i < numRays; i++) {
+    const frac = (i / (numRays - 1)) - 0.5;
+    const rayAngle = robot.angle + frac * 2 * halfBeamRad;
+    const dx = Math.cos(rayAngle);
+    const dy = Math.sin(rayAngle);
+
+    const hit = castRay(robot.x, robot.y, dx, dy, state.maxRangeFt);
+
+    // Free-Space Carving
+    if (state.carving) {
+      for (let stepFt = 4; stepFt < hit.dist - 2; stepFt += 3.5) {
+        const cx = Math.round((robot.x + dx * stepFt) / 1.5);
+        const cy = Math.round((robot.y + dy * stepFt) / 1.5);
+        gaussians.delete(`${cx},${cy}`);
+      }
+    }
+
+    if (hit.dist < state.maxRangeFt) {
+      const tofSec = (2 * hit.dist * 0.3048) / cAir;
+      const shiftFt = state.motionComp ? 0 : (state.speedMs * 3.28084 * tofSec);
+      const hx = robot.x + dx * hit.dist + shiftFt;
+      const hy = robot.y + dy * hit.dist;
+
+      if (hit.dynamic) {
+        if (!state.doppler) {
+          const key = `${Math.round(hx/1.5)},${Math.round(hy/1.5)}`;
+          gaussians.set(key, { x: hx, y: hy, mat: 'ghost', size: 2.2, alpha: 0.55 });
+        }
+      } else if (hit.wall) {
+        const key = `${Math.round(hx/1.5)},${Math.round(hy/1.5)}`;
+        const sizeScale = Math.max(0.7, Math.min(2.8, res.fusedHorizCm / 6.5));
+        gaussians.set(key, {
+          x: hx,
+          y: hy,
+          mat: state.material ? hit.wall.mat : 'generic',
+          size: sizeScale,
+          alpha: 0.92
+        });
+
+        // Second-Bounce NLOS Ray-Tracing around corners
+        if (state.nlos && hit.normal && Math.abs(frac) > 0.25) {
+          const dot = dx * hit.normal.x + dy * hit.normal.y;
+          const rdx = dx - 2 * dot * hit.normal.x;
+          const rdy = dy - 2 * dot * hit.normal.y;
+          const remDist = state.maxRangeFt - hit.dist;
+          if (remDist > 8) {
+            const nlosHit = castRay(hx + hit.normal.x * 0.6, hy + hit.normal.y * 0.6, rdx, rdy, remDist);
+            if (nlosHit.dist < remDist && nlosHit.wall) {
+              const nx = hx + rdx * nlosHit.dist;
+              const ny = hy + rdy * nlosHit.dist;
+              const nKey = `${Math.round(nx/2)},${Math.round(ny/2)}`;
+              nlosGaussians.set(nKey, { x: nx, y: ny, size: 2.0 });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  document.getElementById('stat-gauss').textContent = (gaussians.size + nlosGaussians.size).toLocaleString();
+
+  render(numRays, halfBeamRad);
+  requestAnimationFrame(step);
+}
+
+function render(numRays, halfBeamRad) {
+  const sx = canvas.width / WORLD_W;
+  const sy = canvas.height / WORLD_H;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 1. Background Zones (Indoor Building vs Outdoor Parking Lot)
+  const lightFactor = state.lighting / 100;
+
+  // Indoor Floor
+  ctx.fillStyle = `rgba(22, 31, 48, ${0.35 + 0.65 * lightFactor})`;
+  ctx.fillRect(10 * sx, 12 * sy, 105 * sx, 116 * sy);
+
+  // Outdoor Parking Lot Asphalt
+  ctx.fillStyle = `rgba(15, 20, 30, ${0.35 + 0.65 * lightFactor})`;
+  ctx.fillRect(115 * sx, 12 * sy, 117 * sx, 116 * sy);
+
+  // Parking Lot Stall Lines
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.14 * lightFactor})`;
+  ctx.lineWidth = 1.5;
+  for (let px = 140; px <= 215; px += 18) {
+    ctx.beginPath(); ctx.moveTo(px * sx, 14 * sy); ctx.lineTo(px * sx, 31 * sy); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px * sx, 109 * sy); ctx.lineTo(px * sx, 126 * sy); ctx.stroke();
+  }
+
+  // Zone Labels
+  ctx.fillStyle = 'rgba(139, 155, 180, 0.35)';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('INDOOR BUILDING (GLASS LOBBY & BLIND CORRIDORS)', 16 * sx, 22 * sy);
+  ctx.fillText('OUTDOOR PARKING LOT (100 FT OPEN SPAN)', 122 * sx, 22 * sy);
+
+  // 2. Ground-Truth Walls (dimmed when lighting/visibility drops)
+  for (const w of walls) {
+    ctx.beginPath();
+    ctx.moveTo(w.x1 * sx, w.y1 * sy);
+    ctx.lineTo(w.x2 * sx, w.y2 * sy);
+    if (w.mat === 'glass') {
+      ctx.strokeStyle = `rgba(167, 139, 250, ${0.25 + 0.55 * lightFactor})`;
+      ctx.setLineDash([5, 4]);
+    } else {
+      ctx.strokeStyle = `rgba(100, 116, 139, ${0.25 + 0.65 * lightFactor})`;
+      ctx.setLineDash([]);
+    }
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // 3. Acoustic Beam Cone & Evaluation Distance Arc
+  const grad = ctx.createRadialGradient(
+    robot.x * sx, robot.y * sy, 2,
+    robot.x * sx, robot.y * sy, state.maxRangeFt * sx
+  );
+  grad.addColorStop(0, 'rgba(0, 229, 255, 0.24)');
+  grad.addColorStop(1, 'rgba(0, 229, 255, 0.01)');
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(robot.x * sx, robot.y * sy);
+  ctx.arc(robot.x * sx, robot.y * sy, state.maxRangeFt * sx, robot.angle - halfBeamRad, robot.angle + halfBeamRad);
+  ctx.closePath();
+  ctx.fill();
+
+  // Target Evaluation Distance Arc (dashed green line)
+  if (state.evalDistFt <= state.maxRangeFt) {
+    ctx.strokeStyle = 'rgba(0, 230, 118, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(robot.x * sx, robot.y * sy, state.evalDistFt * sx, robot.angle - halfBeamRad, robot.angle + halfBeamRad);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Active Acoustic Rays
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < numRays; i += 2) {
+    const frac = (i / (numRays - 1)) - 0.5;
+    const ang = robot.angle + frac * 2 * halfBeamRad;
+    const hit = castRay(robot.x, robot.y, Math.cos(ang), Math.sin(ang), state.maxRangeFt);
+    ctx.beginPath();
+    ctx.moveTo(robot.x * sx, robot.y * sy);
+    ctx.lineTo((robot.x + Math.cos(ang) * hit.dist) * sx, (robot.y + Math.sin(ang) * hit.dist) * sy);
+    ctx.stroke();
+  }
+
+  // 4. Reconstructed 3D Gaussians
+  const matColors = {
+    concrete: '#38bdf8',
+    glass: '#a78bfa',
+    drywall: '#fbbf24',
+    vehicle: '#34d399',
+    generic: '#94a3b8',
+    ghost: '#ff3d00'
+  };
+
+  for (const g of gaussians.values()) {
+    ctx.fillStyle = matColors[g.mat] || '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(g.x * sx, g.y * sy, g.size * 2.1, g.size * 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // NLOS Around-Corner Gaussians
+  if (state.nlos) {
+    ctx.fillStyle = 'rgba(213, 0, 249, 0.85)';
+    for (const ng of nlosGaussians.values()) {
+      ctx.beginPath();
+      ctx.arc(ng.x * sx, ng.y * sy, ng.size * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 5. Dynamic Moving Targets
+  for (const d of dynamicEntities) {
+    ctx.fillStyle = state.doppler ? 'rgba(255, 61, 0, 0.88)' : 'rgba(148, 163, 184, 0.5)';
+    ctx.beginPath();
+    ctx.arc(d.x * sx, d.y * sy, d.r * sx * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '10px sans-serif';
+    ctx.fillText(state.doppler ? `4D Doppler: ${d.label}` : d.label, (d.x + 3) * sx, (d.y - 2) * sy);
+  }
+
+  // 6. Smoke & Fire Overlay (when Smoke & Fire preset is active)
+  if (state.smokeFireActive) {
+    // Drifting smoke plumes
+    for (const p of smokeParticles) {
+      const sGrad = ctx.createRadialGradient(p.x * sx, p.y * sy, 1, p.x * sx, p.y * sy, p.r * sx);
+      sGrad.addColorStop(0, 'rgba(100, 110, 125, 0.34)');
+      sGrad.addColorStop(1, 'rgba(30, 35, 45, 0)');
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.arc(p.x * sx, p.y * sy, p.r * sx, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Flickering fire cores & thermal plumes
+    const pulse = 0.85 + 0.15 * Math.sin(performance.now() / 110);
+    for (const f of fireSources) {
+      const fGrad = ctx.createRadialGradient(f.x * sx, f.y * sy, 1, f.x * sx, f.y * sy, f.r * pulse * sx);
+      fGrad.addColorStop(0, 'rgba(255, 235, 59, 0.95)');
+      fGrad.addColorStop(0.45, 'rgba(255, 61, 0, 0.75)');
+      fGrad.addColorStop(1, 'rgba(255, 61, 0, 0)');
+      ctx.fillStyle = fGrad;
+      ctx.beginPath();
+      ctx.arc(f.x * sx, f.y * sy, f.r * pulse * sx, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffab00';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(`🔥 ${f.label}`, (f.x + 4) * sx, (f.y - 3) * sy);
+    }
+  }
+
+  // 7. Robot Platform
+  ctx.save();
+  ctx.translate(robot.x * sx, robot.y * sy);
+  ctx.rotate(robot.angle);
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0b0f19';
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-4, -5);
+  ctx.lineTo(-4, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+updateCalculations();
+requestAnimationFrame(step);
+</script>
+</body>
+</html>
