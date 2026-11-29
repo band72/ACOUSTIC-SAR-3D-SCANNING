@@ -8,27 +8,18 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 
 ## Key Components
 
-### Simulators & Visualizations
+### `simulations/` — Code, Simulators & Hardware Config
 | File | Description |
 |------|-------------|
 | `visuo_acoustic_3dgs_simulator-v*.html` | Interactive browser-based 100 ft Visuo-Acoustic 3D Gaussian Splatting SLAM simulator (multiple iterations) |
 | `air_voxel_attenuation_simulator*.html` | 3D air-voxel acoustic attenuation modelling & visualization |
 | `3d_air_voxel_acoustic_attenuation_simulator_v12.html` | Latest consolidated 3D attenuation simulator |
-
-### Field-Ready Software
-| File | Description |
-|------|-------------|
 | `unified_civil_surveying_cli.py` | **Main CLI** — unified entry point merging all four engine modes: wave-bench, cam-fusion, realtime vector engine, and Jetson TensorRT export |
 | `jetson_field_surveying_hud.py` | ROS 2 / MAVLink RTK field application with live Three.js 3D operator HUD, ArduSimple simpleRTK3B GNSS/IMU ingestion, and rolling DXF stream writer |
 | `realtime_vector_engine.py` | GPU adaptive quadtree + dual contouring QEF vector surface engine with incremental spatial tile caching and async DXF streaming |
-
-### Hardware & Radar Configuration
-| File | Description |
-|------|-------------|
 | `awr2243_79ghz_4ghz_bw.lua` | TI mmWave Studio Lua config for AWR2243BOOST + DCA1000EVM — 77–81 GHz full 4.0 GHz bandwidth with external 1PPS/GPS hardware triggering |
-| `DIY_mmWave_SAR_Code_and_BOM.xlsx` | Bill of materials and code reference for the ~\$680 DIY mmWave SAR rig |
 
-### Research & Documentation
+### `paper/` — Research & Documentation
 | File | Description |
 |------|-------------|
 | `airborne_acoustic_visual_3dgs_slam.pdf` | Research paper: Airborne Acoustic-Visual 3DGS-SLAM |
@@ -37,6 +28,7 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 | `Wave_Space_Acoustic_Civil_Surveying_Complete_Monograph.pdf` | Complete monograph on wave-space acoustic civil surveying |
 | `Field_Calibration_and_Commissioning_Checklist.pdf` | Field calibration & commissioning checklist |
 | `DIY_mmWave_SAR_LevelSet_Mapping_Package.pdf` | DIY mmWave SAR level-set mapping guide |
+| `DIY_mmWave_SAR_Code_and_BOM.xlsx` | Bill of materials and code reference for the ~\$680 DIY mmWave SAR rig |
 | `Complete_3D_Vector_Surveying_Compendium_and_Chat_Archive.pdf` | Full project compendium and development archive |
 
 ---
@@ -45,29 +37,29 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 
 ```bash
 # Run all benchmarks end-to-end
-python unified_civil_surveying_cli.py --mode all
+python simulations/unified_civil_surveying_cli.py --mode all
 
 # Real-time GPU adaptive quadtree + dual contouring vector engine
-python unified_civil_surveying_cli.py --mode realtime --interval 0.25 --depth 5
+python simulations/unified_civil_surveying_cli.py --mode realtime --interval 0.25 --depth 5
 
 # Camera-guided edge-locked acoustic neural SDF (~$680 BOM)
-python unified_civil_surveying_cli.py --mode cam-fusion --smoke 0.15
+python simulations/unified_civil_surveying_cli.py --mode cam-fusion --smoke 0.15
 
 # NVIDIA Jetson Orin Nano FP16 / TensorRT export & benchmark
-python unified_civil_surveying_cli.py --mode jetson-trt
+python simulations/unified_civil_surveying_cli.py --mode jetson-trt
 ```
 
 ## Field Deployment (Jetson HUD)
 
 ```bash
 # Bench test with simulated RTK rover + live 3D browser HUD
-python jetson_field_surveying_hud.py --sim-rtk --port 8080
+python simulations/jetson_field_surveying_hud.py --sim-rtk --port 8080
 
 # Live field: ArduSimple simpleRTK3B over UART
-python jetson_field_surveying_hud.py --serial-port /dev/ttyTHS1 --baud 921600 --port 8080
+python simulations/jetson_field_surveying_hud.py --serial-port /dev/ttyTHS1 --baud 921600 --port 8080
 
 # Live field: MAVLink UDP from flight/rover controller
-python jetson_field_surveying_hud.py --mavlink udp:0.0.0.0:14550 --port 8080
+python simulations/jetson_field_surveying_hud.py --mavlink udp:0.0.0.0:14550 --port 8080
 ```
 
 ## Dependencies
