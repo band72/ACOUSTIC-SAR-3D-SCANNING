@@ -16,7 +16,11 @@
 ## 2. How Sound Measures Distance (and the 178 ms Moving-Rover Problem)
 
 - **The Analogy:** Shouting across a canyon and timing the echo. Distance is simply:
-  $$\text{Distance} = \frac{\text{Speed of Sound} \times \text{Round-Trip Time}}{2}$$
+
+  $$
+  \text{Distance} = \frac{\text{Speed of Sound} \times \text{Round-Trip Time}}{2}
+  $$
+
 - **The 100 ft Catch:** Sound travels at $\sim 343\text{ m/s}$ (much slower than light). A round-trip to **100 ft (30.48 m)** takes **177.6 ms**—almost one-fifth of a second!
 - **Why Motion Matters:** If a rover drives at $1.5\text{ m/s}$, it moves **26.6 cm** while waiting for the echo, smearing walls by **13.3 cm**.
 - **The Fix:** Interpolate the rover's exact pose at both **transmit time ($T_{tx}$)** and **receive time ($T_{rx}$)** along a smooth 1PPS-locked trajectory spline.
