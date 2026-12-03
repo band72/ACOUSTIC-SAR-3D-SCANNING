@@ -84,3 +84,25 @@
 4. **Doppler Filter:** Uncheck `5. 4D Doppler Filter` to show people smearing the map, then re-check it to isolate them cleanly in amber.
 5. **Acoustic Flash:** Click `Blackout / Smoke` and show the A-Scope echo peaks keeping the rover alive in total darkness.
 6. **RIR Probe:** Click `Emit RIR Probe` to visualize the spherical acoustic wavefront and live Room Impulse Response.
+
+---
+
+## 10. Slider-by-Slider & Toggle Worked Cheat Sheet (Live Simulator Reference)
+
+Every control in [`3d_acoustic_voxel_gaussian_splat_simulation_r1.html`](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/3d_acoustic_voxel_gaussian_splat_simulation_r1.html) corresponds to a worked calculation in [`MASTER_WORKED_SOLUTIONS.xlsx`](MASTER_WORKED_SOLUTIONS.xlsx) (`Slider & Setting Problems` tab):
+
+| UI Control | Default / Range | Worked Problem & Exact Numerical Answer |
+|---|---|---|
+| **Carrier Freq (`fc`)** | `21.0 kHz` (`18–24`) | Absorption $\alpha = 0.016 \times 21.0 = \mathbf{0.336\text{ dB/m}}$ at 50% RH; raising `fc` to `24 kHz` increases both absorption and Doppler sensitivity. |
+| **Chirp Bandwidth (`B`)** | `6.0 kHz` (`2–6`) | Range resolution $\Delta R = 343.33 / (2 \times 6000) = \mathbf{2.86\text{ cm}}$; LFM pulse gain $G_{\text{pc}} = 10\log_{10}(6000 \times 0.015) = \mathbf{+19.54\text{ dB}}$. Dropping `B` to `2 kHz` coarsens $\Delta R$ to `8.58 cm`. |
+| **Beamwidth / Range** | `24° / 30.5 m` (`10–30.5`) | At $R = 30.48\text{ m}$ (100 ft), ToF $= 2(30.48)/343.33 = \mathbf{177.6\text{ ms}}$ and $24^\circ$ beam width $= 2(30.48)\tan(12^\circ) = \mathbf{12.96\text{ m}}$. |
+| **HVAC Plume $\Delta T$** | `+5.0 °C` (`0–15`) | Inside the plume ($25^\circ\text{C}$), $c_{\text{plume}} = 331.3\sqrt{1 + 25/273.15} = \mathbf{346.20\text{ m/s}}$, causing a $\mathbf{25.5\text{ cm}}$ apparent range shift over 30.48 m. |
+| **Ambient RH (%)** | `50%` (`10–95%`) | Drier air (`RH = 20%`) raises $\alpha$ to $0.016(21)(1 + 30\times 0.004) = \mathbf{0.376\text{ dB/m}}$, adding $2.46\text{ dB}$ extra two-way loss at 100 ft. |
+| **Walking Humans / Speed** | `3 / 1.8 m/s` (`0–2.6`) | At $v_{\text{rad}} = 1.8\text{ m/s}$, $\Delta f_d = 2(1.8)(21000)/343.33 = \mathbf{+220.2\text{ Hz}}$. |
+| **1. NLOS 2nd-Bounce** | `ON` | Primary wall at $8.0\text{ m}$ + delayed echo at $85\text{ ms}$ ($14.59\text{ m}$ total) $\implies \mathbf{6.59\text{ m}}$ hidden corridor mapped. |
+| **2. Material & Glass ID ($\rho$)** | `ON` | At $R = 15\text{ m}$, Glass ($\rho=0.96$) gives normalized echo $\mathbf{0.581}$ vs. Curtain ($\rho=0.22$) at $\mathbf{0.133}$. |
+| **4. Acoustic Flash** | `OFF/ON` | When darkened/smoked, $w_{\text{rgb}} \to \mathbf{0.0}$ and $w_{\text{ac}} \to \mathbf{1.0}$. |
+| **5. 4D Doppler Filter** | `ON (>25 Hz)` | Minimum radial speed to trigger 4D separation: $v_{\min} = 25(343.33)/(2\times 21000) = \mathbf{0.204\text{ m/s}}$. |
+| **6. Thermal Tomography** | `ON` | Measured $t = 176.05\text{ ms}$ over $d_{\text{vis}} = 30.48\text{ m}$ $\implies c_{\text{eff}} = 346.27\text{ m/s} \implies T_{\text{eff}} = \mathbf{25.2^\circ\text{C}}$. |
+| **Tx/Rx Motion Comp** | `ON` | At $v_x = 1.5\text{ m/s}$ and $t_{\text{tof}} = 177.6\text{ ms}$, removes $\Delta x / 2 = \mathbf{13.32\text{ cm}}$ wall drift. |
+| **Wall / Glass / Object Collisions** | Always active | Rover ($r = 0.58\text{ m}$) and humans ($r = 0.35\text{ m}$) collide against all concrete, glass, drywall, and curtain segments ($0.09\text{ m}$ half-thickness) and each other. |

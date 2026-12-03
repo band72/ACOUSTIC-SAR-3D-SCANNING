@@ -479,16 +479,70 @@
     // =========================================================================
     // 6. ROVER + 16-ELEMENT PHASED ARRAY + RIR PROBE WAVEFRONT
     // =========================================================================
-    const rover = { pos: new THREE.Vector3(-12, 0.35, 0), yaw: 0, speed: 1.5, waypointIdx: 0 };
+    const rover = { pos: new THREE.Vector3(-12, 0.35, 0), yaw: 0, speed: 1.5, waypointIdx: 0, radius: 0.58 };
     const WAYPOINTS = [
-      new THREE.Vector3(-12, 0.35,  0),
+      new THREE.Vector3(-12, 0.35,  0.5),
       new THREE.Vector3( -3, 0.35,  0.5),
       new THREE.Vector3(  5, 0.35,  0.5),
       new THREE.Vector3( 12, 0.35,  3.5),
       new THREE.Vector3( 12, 0.35, -6.5),
-      new THREE.Vector3(  4, 0.35, -6.5),
-      new THREE.Vector3(-11, 0.35, -6.0),
+      new THREE.Vector3(  5, 0.35, -6.5),
+      new THREE.Vector3(  4, 0.35,  0.5),
+      new THREE.Vector3( -6, 0.35, -1.5),
     ];
+
+    function resolveCollisions(pos, radius, skipHumanIdx = -1) {
+      let hitMat = null;
+      // 1. Collide with all wall segments (concrete, glass, drywall, curtain)
+      const wallHalfThick = 0.09;
+      const minWallDist = radius + wallHalfThick;
+      for (const seg of WALL_SEGMENTS) {
+        const vx = seg.x2 - seg.x1, vz = seg.z2 - seg.z1;
+        const lenSq = vx * vx + vz * vz;
+        if (lenSq < 1e-6) continue;
+        let t = ((pos.x - seg.x1) * vx + (pos.z - seg.z1) * vz) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const cx = seg.x1 + t * vx, cz = seg.z1 + t * vz;
+        const dx = pos.x - cx, dz = pos.z - cz;
+        const dist = Math.hypot(dx, dz);
+        if (dist < minWallDist) {
+          const nx = dist > 1e-5 ? dx / dist : 0;
+          const nz = dist > 1e-5 ? dz / dist : 1;
+          pos.x = cx + nx * minWallDist;
+          pos.z = cz + nz * minWallDist;
+          hitMat = seg.mat;
+        }
+      }
+      // 2. Collide with walking humans (dynamic objects)
+      for (let i = 0; i < humans.length; i++) {
+        if (i === skipHumanIdx) continue;
+        const h = humans[i];
+        const dx = pos.x - h.pos.x, dz = pos.z - h.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const minObjDist = radius + h.radius;
+        if (dist < minObjDist) {
+          const nx = dist > 1e-5 ? dx / dist : 1;
+          const nz = dist > 1e-5 ? dz / dist : 0;
+          pos.x = h.pos.x + nx * minObjDist;
+          pos.z = h.pos.z + nz * minObjDist;
+          hitMat = hitMat || 'human';
+        }
+      }
+      // 3. Collide with rover when resolving humans
+      if (skipHumanIdx >= 0) {
+        const dx = pos.x - rover.pos.x, dz = pos.z - rover.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const minRDist = radius + rover.radius;
+        if (dist < minRDist) {
+          const nx = dist > 1e-5 ? dx / dist : 1;
+          const nz = dist > 1e-5 ? dz / dist : 0;
+          pos.x = rover.pos.x + nx * minRDist;
+          pos.z = rover.pos.z + nz * minRDist;
+          hitMat = hitMat || 'rover';
+        }
+      }
+      return hitMat;
+    }
 
     const roverGroup = new THREE.Group();
     const chassis = new THREE.Mesh(
@@ -833,12 +887,10 @@
         let move = 0;
         if (keys['KeyW']) move += 1;
         if (keys['KeyS']) move -= 1;
-        const nx = rover.pos.x + Math.cos(rover.yaw) * move * rover.speed * dt;
-        const nz = rover.pos.z - Math.sin(rover.yaw) * move * rover.speed * dt;
-        if (Math.abs(nx) < 15.2 && Math.abs(nz) < 9.2) {
-          rover.pos.x = nx; rover.pos.z = nz;
-        }
+        rover.pos.x += Math.cos(rover.yaw) * move * rover.speed * dt;
+        rover.pos.z -= Math.sin(rover.yaw) * move * rover.speed * dt;
       }
+      resolveCollisions(rover.pos, rover.radius, -1);
 
       roverGroup.position.copy(rover.pos);
       roverGroup.rotation.y = rover.yaw;
@@ -849,14 +901,14 @@
       coneMesh.scale.set(r, radius, radius);
       coneMesh.position.set(0.42 + r / 2, 0.25, 0);
 
-      // Move Humans
-      for (const h of humans) {
+      // Move Humans (respecting glass, walls, rover, and each other)
+      for (let i = 0; i < humans.length; i++) {
+        const h = humans[i];
         h.pos.x += Math.cos(h.dir) * STATE.walkSpeed * dt;
         h.pos.z += Math.sin(h.dir) * STATE.walkSpeed * dt;
-        if (Math.abs(h.pos.x) > 14 || Math.abs(h.pos.z) > 8.5 || Math.random() < 0.005) {
-          h.dir += Math.PI * 0.75;
-          h.pos.x = THREE.MathUtils.clamp(h.pos.x, -14, 14);
-          h.pos.z = THREE.MathUtils.clamp(h.pos.z, -8.5, 8.5);
+        const hit = resolveCollisions(h.pos, h.radius, i);
+        if (hit || Math.random() < 0.004) {
+          h.dir += Math.PI * 0.65 + (Math.random() - 0.5) * 0.4;
         }
         h.mesh.position.copy(h.pos);
       }
