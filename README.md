@@ -5,7 +5,7 @@
 A complete open-source toolkit for sub-inch civil-engineering terrain surveying that replaces traditional LiDAR point clouds with continuous Neural Signed Distance Fields (SDF), fusing airborne acoustic sensing, 79 GHz mmWave SAR (TI AWR2243), and camera-guided edge locking — all running in real time on NVIDIA Jetson Orin Nano.
 
 ---
-[![Scout the rover builds a map of a park while finding itself on it](simulations/3d_acoustic_voxel_gaussian_splat_simulation_r0.html)](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/slam-animation.html)
+[![Scout the rover builds a map of a park while finding itself on it](simulations/3d_acoustic_voxel_gaussian_splat_simulation_r0.html)](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/3d_acoustic_voxel_gaussian_splat_simulation_r0.html)
 ---
 ## Key Components
 
