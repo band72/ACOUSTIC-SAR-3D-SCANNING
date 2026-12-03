@@ -6,6 +6,31 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 
 <img src="docs/acoustic-voxel-sim.gif" alt="3D Acoustic Simulation">
 
+## Interactive Simulations (`simulations/`)
+
+| Simulation | File | View |
+|------------|------|------|
+| 3D Acoustic Voxel & Gaussian Splatting Simulation | [`3d_acoustic_voxel_gaussian_splat_simulation_r0.html`](simulations/3d_acoustic_voxel_gaussian_splat_simulation_r0.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/3d_acoustic_voxel_gaussian_splat_simulation_r0.html) |
+| Acoustic-SAR Through-Wall 3DGS Voxel Simulator | [`gemini-code-1796262347775.html`](simulations/gemini-code-1796262347775.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/gemini-code-1796262347775.html) |
+| 3D Air Voxel Acoustic Attenuation Simulator v13 (ISO 9613-1 • Sound Room Gaussian Splatting & Multi-Property Telemetry) | [`3d_air_voxel_acoustic_attenuation_simulator_v13.html`](simulations/3d_air_voxel_acoustic_attenuation_simulator_v13.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/3d_air_voxel_acoustic_attenuation_simulator_v13.html) |
+| 3D Air Voxel Acoustic Attenuation Simulator v12 (ISO 9613-1 • Sound Room & Forest Gaussian Splatting) | [`3d_air_voxel_acoustic_attenuation_simulator_v12.html`](simulations/3d_air_voxel_acoustic_attenuation_simulator_v12.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/3d_air_voxel_acoustic_attenuation_simulator_v12.html) |
+| 3D Air Voxel Acoustic Attenuation Simulator v10 (ISO 9613-1 • Max Range Optimizer) | [`air_voxel_attenuation_simulator-v10.html`](simulations/air_voxel_attenuation_simulator-v10.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v10.html) |
+| 3D Air Voxel Acoustic Attenuation Simulator v7 (ISO 9613-1 • Round-Trip 10–100 ft) | [`air_voxel_attenuation_simulator-v7.html`](simulations/air_voxel_attenuation_simulator-v7.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v7.html) |
+| 3D Air Voxel Acoustic Attenuation Simulator (Round-Trip 10–100 ft) | [`air_voxel_attenuation_simulator-v6.html`](simulations/air_voxel_attenuation_simulator-v6.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v6.html) |
+| 200 ft Round-Trip Air Voxel Attenuation Simulator | [`air_voxel_attenuation_simulator-v5.html`](simulations/air_voxel_attenuation_simulator-v5.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v5.html) |
+| 3D Round-Trip Air Voxel Attenuation Simulator (100 ft Target / 200 ft Path) | [`air_voxel_attenuation_simulator-v4.html`](simulations/air_voxel_attenuation_simulator-v4.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v4.html) |
+| 3D Air Voxel Acoustic Attenuation & Vibration Simulator (v3, copy) | [`air_voxel_attenuation_simulator-v3 (1).html`](simulations/air_voxel_attenuation_simulator-v3%20(1).html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v3%20(1).html) |
+| 3D Air Voxel Acoustic Attenuation & Vibration Simulator (v3) | [`air_voxel_attenuation_simulator-v3.html`](simulations/air_voxel_attenuation_simulator-v3.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v3.html) |
+| 3D Air Voxel Acoustic Attenuation & Transient Thermal Absorption Simulator | [`air_voxel_attenuation_simulator-v2.html`](simulations/air_voxel_attenuation_simulator-v2.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator-v2.html) |
+| 3D Acoustic Voxel Attenuation & Vibration Simulator (100 ft) | [`air_voxel_attenuation_simulator.html`](simulations/air_voxel_attenuation_simulator.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator.html) |
+| Air Voxel Attenuation Simulator — Street Survey v10 (4K Optical Fusion) | [`air_voxel_attenuation_simulator_street_survey_v10 (3).html`](simulations/air_voxel_attenuation_simulator_street_survey_v10%20(3).html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/air_voxel_attenuation_simulator_street_survey_v10%20(3).html) |
+| Air Voxel Attenuation Simulator — Street Survey v9 (Anisotropic & Tolerance) | [`street-survey-simulator-v9.html`](simulations/street-survey-simulator-v9.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/street-survey-simulator-v9.html) |
+| 100 ft Visuo-Acoustic 3DGS-SLAM Simulator v6 | [`visuo_acoustic_3dgs_simulator-v6.html`](simulations/visuo_acoustic_3dgs_simulator-v6.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/visuo_acoustic_3dgs_simulator-v6.html) |
+| 100 ft Visuo-Acoustic 3DGS-SLAM Interactive Simulator (v5) | [`visuo_acoustic_3dgs_simulator-v5.html`](simulations/visuo_acoustic_3dgs_simulator-v5.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/visuo_acoustic_3dgs_simulator-v5.html) |
+| 100 ft Visuo-Acoustic 3DGS-SLAM Interactive Simulator (v3) | [`visuo_acoustic_3dgs_simulator-v3.html`](simulations/visuo_acoustic_3dgs_simulator-v3.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/visuo_acoustic_3dgs_simulator-v3.html) |
+| 100 ft Visuo-Acoustic 3DGS-SLAM Simulator (v2 - Horizontal & Vertical Resolution) | [`visuo_acoustic_3dgs_simulator-v2.html`](simulations/visuo_acoustic_3dgs_simulator-v2.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/visuo_acoustic_3dgs_simulator-v2.html) |
+| 100ft Visuo-Acoustic 3DGS-SLAM Interactive Simulator | [`visuo_acoustic_3dgs_simulator.html`](simulations/visuo_acoustic_3dgs_simulator.html) | [Launch](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/visuo_acoustic_3dgs_simulator.html) |
+
 ## Key Components
 
 ### `simulations/` — Code, Simulators & Hardware Config
