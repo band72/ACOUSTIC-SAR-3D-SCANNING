@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Air Voxel Attenuation Simulator — Street Survey v9 (Anisotropic & Tolerance)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #070d19; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+    
+    /* Sidebar */
+    .sidebar { width: 380px; background: #0b1324; border-right: 1px solid #1e293b; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+    .header h1 { font-size: 15px; font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; }
+    .badge-v { background: #1e293b; color: #38bdf8; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+    .sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    /* Top Readout Grid */
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .metric-box { background: #0f172a; border: 1px solid #1e293b; padding: 7px 9px; border-radius: 6px; }
+    .metric-label { font-size: 9.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-val { font-size: 13px; font-weight: 700; color: #f1f5f9; margin-top: 2px; }
+
+    /* Sections */
+    .section-title { font-size: 10.5px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 7px; border-bottom: 1px solid #1e293b; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    button { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    button:hover { background: #334155; color: #fff; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.street-btn { grid-column: span 2; background: #0f2942; border-color: #38bdf8; color: #38bdf8; }
+    button.street-btn.active { background: #0284c7; color: #fff; }
+    button.sweep-btn { width: 100%; background: #064e3b; border-color: #10b981; color: #6ee7b7; padding: 8px; font-size: 11.5px; }
+    button.sweep-btn:hover { background: #047857; color: #fff; }
+    button.sweep-btn.running { background: #991b1b; border-color: #ef4444; color: #fecaca; }
+
+    /* Tolerance Selector */
+    .tol-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 6px; }
+    .tol-btn { padding: 5px; font-size: 10.5px; }
+    .tol-btn.active { background: #059669; border-color: #34d399; color: #fff; }
+
+    /* Material Pills */
+    .mat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .mat-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; padding: 5px 7px; }
+    .mat-btn span { color: #38bdf8; font-weight: 700; }
+    .mat-btn.active { background: #1e3a5f; border-color: #38bdf8; color: #fff; }
+
+    /* Sliders & Toggles */
+    .control { margin-bottom: 8px; }
+    .control-header { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
+    .control-val { color: #38bdf8; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+    .toggle-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #cbd5e1; margin-top: 4px; cursor: pointer; }
+    input[type="checkbox"] { accent-color: #38bdf8; cursor: pointer; }
+
+    /* Cross-Section Chart */
+    .chart-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 8px; }
+    #areaChart { width: 100%; height: 145px; display: block; }
+
+    /* Survey Logger Table */
+    .log-actions { display: flex; gap: 6px; margin-bottom: 6px; }
+    .btn-log { flex: 1; background: #0f2942; border-color: #38bdf8; color: #38bdf8; }
+    .btn-csv { flex: 1; background: #064e3b; border-color: #10b981; color: #6ee7b7; }
+    .btn-clear { background: #3f151d; border-color: #ef4444; color: #fca5a5; padding: 6px 8px; }
+    .table-wrap { max-height: 150px; overflow-y: auto; border: 1px solid #1e293b; border-radius: 5px; background: #0f172a; }
+    table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    th, td { padding: 5px 6px; text-align: left; border-bottom: 1px solid #1e293b; }
+    th { background: #1e293b; color: #94a3b8; position: sticky; top: 0; }
+    .pass-tag { color: #10b981; font-weight: 700; }
+    .fail-tag { color: #ef4444; font-weight: 700; }
+
+    /* Main Viewport */
+    .viewport { flex: 1; position: relative; display: flex; flex-direction: column; }
+    canvas#simCanvas { flex: 1; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    /* Survey Grade HUD Banner */
+    .hud-top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 12px; }
+    .legend { background: rgba(15, 23, 42, 0.9); border: 1px solid #1e293b; padding: 9px 13px; border-radius: 8px; font-size: 11px; line-height: 1.55; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+    .survey-card { background: rgba(15, 23, 42, 0.94); border: 2px solid #ef4444; padding: 11px 14px; border-radius: 8px; width: 345px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    .survey-card.grade-pass { border-color: #10b981; }
+    .survey-status { font-size: 12.5px; font-weight: 800; letter-spacing: 0.3px; margin-bottom: 5px; }
+    .survey-list { font-size: 10.5px; color: #cbd5e1; list-style: none; display: flex; flex-direction: column; gap: 2.5px; }
+
+    /* View Controls Bottom Left */
+    .view-bar { position: absolute; bottom: 16px; left: 16px; background: rgba(15, 23, 42, 0.92); border: 1px solid #334155; padding: 8px 12px; border-radius: 8px; display: flex; align-items: center; gap: 10px; font-size: 11px; }
+
+    /* Probe Card */
+    .probe-card { position: absolute; bottom: 16px; right: 16px; background: rgba(15, 23, 42, 0.93); border: 1px solid #334155; padding: 11px; border-radius: 8px; width: 300px; font-size: 11px; }
+    .probe-title { font-weight: 700; color: #f8fafc; margin-bottom: 7px; display: flex; justify-content: space-between; }
+    .probe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="header">
+    <h1>Air Voxel Simulator <span class="badge-v">v9 Anisotropic</span></h1>
+    <div class="sub">ISO 9613-1 • Elliptical Fan Beam & Custom Tolerance</div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric-box">
+      <div class="metric-label">Survey Limit (1-Way)</div>
+      <div class="metric-val" id="m-limit" style="color:#10b981;">±42.5 ft</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-label">Elliptical Area A(d)</div>
+      <div class="metric-val" id="m-area">2.84 ft²</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-label">Air Attenuation</div>
+      <div class="metric-val" id="m-atten">1.42 dB/m</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-label">Return Energy @ 0 ft</div>
+      <div class="metric-val" id="m-return">18.4%</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Survey Accuracy Tolerance & Beam Mode</div>
+    <div class="tol-grid">
+      <button class="tol-btn" id="tol-1" onclick="setTolerance(1.0)">Strict (±1.0 cm)</button>
+      <button class="tol-btn active" id="tol-2" onclick="setTolerance(2.0)">Standard (±2.0 cm)</button>
+      <button class="tol-btn" id="tol-5" onclick="setTolerance(5.0)">Mapping (±5.0 cm)</button>
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-aniso" checked onchange="toggleAnisotropic()">
+      <span>Anisotropic Elliptical Fan Beam (Azimuth × Elevation)</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">Wave Cross-Section A(d) & Survey Limit</div>
+    <div class="chart-box">
+      <canvas id="areaChart"></canvas>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Automated Corridor Scanner</div>
+    <button class="sweep-btn" id="btn-sweep" onclick="toggleSweep()">▶ Run Full-Street Sweep & Auto-Log</button>
+    <div class="control" style="margin-top:8px;">
+      <div class="control-header"><span>Sweep Speed</span><span class="control-val" id="v-speed">1.0x</span></div>
+      <input type="range" id="s-speed" min="0.4" max="3.0" step="0.2" value="1.0" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Station Logging Interval</span><span class="control-val" id="v-step">5 ft</span></div>
+      <input type="range" id="s-step" min="2" max="15" step="1" value="5" oninput="updateSim()">
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Environment Presets</div>
+    <div class="preset-grid">
+      <button class="street-btn active" id="btn-street" onclick="applyPreset('street')">🛣️ Street Survey (Houses + Ditches + Driveways)</button>
+      <button id="btn-room" onclick="applyPreset('room')">Sound Room</button>
+      <button id="btn-forest" onclick="applyPreset('forest')">Small Forest</button>
+      <button id="btn-lab" onclick="applyPreset('lab')">Clear Lab (20°C)</button>
+      <button id="btn-smoke" onclick="applyPreset('smoke')">Hot Smoke Plume</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Surface Material Reflectivity</div>
+    <div class="mat-grid">
+      <button class="mat-btn active" id="mat-brick" onclick="setMaterial('Brick / Concrete', 78)">Brick / Concrete <span>78%</span></button>
+      <button class="mat-btn" id="mat-siding" onclick="setMaterial('Vinyl Siding', 62)">Vinyl Siding <span>62%</span></button>
+      <button class="mat-btn" id="mat-asphalt" onclick="setMaterial('Dry Asphalt', 48)">Dry Asphalt <span>48%</span></button>
+      <button class="mat-btn" id="mat-wet" onclick="setMaterial('Wet Asphalt', 85)">Wet Asphalt <span>85%</span></button>
+      <button class="mat-btn" id="mat-grass" onclick="setMaterial('Grass Ditch', 22)">Grass Ditch <span>22%</span></button>
+      <button class="mat-btn" id="mat-water" onclick="setMaterial('Ditch Water', 90)">Ditch Water <span>90%</span></button>
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-auto-mat" checked>
+      <span>Auto-detect surface when clicking map</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">Street, Ditch & Occlusion Geometry</div>
+    <div class="control">
+      <div class="control-header"><span>Corridor Width (House-to-House)</span><span class="control-val" id="v-width">80 ft</span></div>
+      <input type="range" id="s-width" min="40" max="150" value="80" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Drainage Ditch Depth</span><span class="control-val" id="v-ditch">2.5 ft</span></div>
+      <input type="range" id="s-ditch" min="0.5" max="6.0" step="0.5" value="2.5" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Ditch Water Level (Occlusion)</span><span class="control-val" id="v-water">0.0 ft</span></div>
+      <input type="range" id="s-water" min="0.0" max="5.0" step="0.2" value="0.0" oninput="updateSim()">
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-echo" checked onchange="updateSim()">
+      <span>Simulate Multi-Bounce Wall/Ditch Echoes</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">Acoustic Beam & Signal Physics</div>
+    <div class="control">
+      <div class="control-header"><span>Target Reflectivity</span><span class="control-val" id="v-refl">78%</span></div>
+      <input type="range" id="s-refl" min="5" max="95" value="78" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span id="lbl-az">Horizontal Azimuth Angle (θ_H)</span><span class="control-val" id="v-az">1.5°</span></div>
+      <input type="range" id="s-az" min="0.5" max="25" step="0.5" value="1.5" oninput="updateSim()">
+    </div>
+    <div class="control" id="ctrl-el">
+      <div class="control-header"><span>Vertical Elevation Angle (θ_V)</span><span class="control-val" id="v-el">5.0°</span></div>
+      <input type="range" id="s-el" min="0.5" max="25" step="0.5" value="5.0" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Chirp Carrier Frequency</span><span class="control-val" id="v-freq">45 kHz</span></div>
+      <input type="range" id="s-freq" min="10" max="80" value="45" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Ambient Temperature</span><span class="control-val" id="v-temp">20°C</span></div>
+      <input type="range" id="s-temp" min="-5" max="40" value="20" oninput="updateSim()">
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Survey Point Logger & Export (<span id="log-count">0</span>)</div>
+    <div class="log-actions">
+      <button class="btn-log" onclick="logCurrentPoint()">➕ Log Probe</button>
+      <button class="btn-csv" onclick="exportCSV()">📥 Export CSV</button>
+      <button class="btn-clear" onclick="clearLogs()">✖</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Feature</th><th>Off(ft)</th><th>Area</th><th>Err</th><th>Grade</th></tr>
+        </thead>
+        <tbody id="log-tbody">
+          <tr><td colspan="6" style="color:#64748b; text-align:center;">Click map or Run Sweep to log points</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="viewport">
+  <canvas id="simCanvas"></canvas>
+
+  <div class="hud-top">
+    <div class="legend">
+      <div><span class="dot" style="background:#10b981"></span><strong>Green Dashed Lines:</strong> Max Survey-Grade Range Limit (±<span id="leg-tol">2.0</span> cm)</div>
+      <div><span class="dot" style="background:#f59e0b"></span><strong>Amber Cone:</strong> Anisotropic Elliptical Wavefront</div>
+      <div><span class="dot" style="background:#a855f7"></span><strong>Purple Dashed:</strong> Multi-Bounce Wall/Ditch Reflections</div>
+      <div><span class="dot" style="background:#0ea5e9"></span><strong>Blue Fill:</strong> Standing Ditch Water (Acoustic Occlusion)</div>
+    </div>
+
+    <div class="survey-card grade-pass" id="survey-card">
+      <div class="survey-status" id="survey-status" style="color:#10b981;">✅ SURVEY-GRADE LOCK (±1.1 cm)</div>
+      <ul class="survey-list" id="survey-criteria"></ul>
+    </div>
+  </div>
+
+  <div class="view-bar">
+    <button class="active" id="view-2d" onclick="setViewMode('2d')">2D Cross-Section</button>
+    <button id="view-3d" onclick="setViewMode('3d')">3D Isometric Corridor</button>
+    <span style="color:#94a3b8;">Yaw:</span>
+    <input type="range" id="s-yaw" min="-45" max="45" value="22" style="width:90px;">
+  </div>
+
+  <div class="probe-card">
+    <div class="probe-title"><span>3D Voxel Probe</span><span id="probe-zone" style="color:#38bdf8;">Right House Facade</span></div>
+    <div class="probe-grid">
+      <div><span style="color:#64748b">CENTERLINE OFFSET:</span><br><strong id="p-pos">+40.0 ft (Elev +4.0 ft)</strong></div>
+      <div><span style="color:#64748b">BEAM FOOTPRINT:</span><br><strong id="p-foot">1.05 × 3.49 ft</strong></div>
+      <div><span style="color:#64748b">MATERIAL / SPL:</span><br><strong id="p-mat">Brick (94.2 dB)</strong></div>
+      <div><span style="color:#64748b">POS UNCERTAINTY:</span><br><strong id="p-err" style="color:#10b981;">±1.1 cm</strong></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const chartCanvas = document.getElementById('areaChart');
+  const chartCtx = chartCanvas.getContext('2d');
+
+  let probeNormX = 0.80;
+  let probeNormY = 0.56;
+  let pulsePhase = 0;
+  let viewMode = '2d';
+  let currentMaterial = 'Brick / Concrete';
+  let loggedPoints = [];
+  let maxSurveyLimitFt = 42.5;
+  let toleranceCm = 2.0;
+  let isAnisotropic = true;
+
+  // Sweep variables
+  let isSweeping = false;
+  let sweepProgress = 0;
+  let lastLoggedStationFt = null;
+
+  const presets = {
+    street: { width: 80, ditch: 2.5, water: 0.0, refl: 78, az: 1.5, el: 5.0, freq: 45, temp: 20, mat: 'Brick / Concrete' },
+    room:   { width: 60, ditch: 0.5, water: 0.0, refl: 32, az: 6.0, el: 6.0, freq: 20, temp: 21, mat: 'Vinyl Siding' },
+    forest: { width: 110, ditch: 3.0, water: 0.5, refl: 22, az: 12.0, el: 12.0, freq: 25, temp: 18, mat: 'Grass Ditch' },
+    lab:    { width: 50, ditch: 0.5, water: 0.0, refl: 85, az: 1.5, el: 2.0, freq: 55, temp: 20, mat: 'Brick / Concrete' },
+    smoke:  { width: 70, ditch: 2.0, water: 0.0, refl: 25, az: 8.0, el: 8.0, freq: 30, temp: 38, mat: 'Dry Asphalt' }
+  };
+
+  function setTolerance(cm) {
+    toleranceCm = cm;
+    document.querySelectorAll('.tol-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tol-' + Math.round(cm)).classList.add('active');
+    document.getElementById('leg-tol').textContent = cm.toFixed(1);
+    updateSim();
+  }
+
+  function toggleAnisotropic() {
+    isAnisotropic = document.getElementById('chk-aniso').checked;
+    document.getElementById('ctrl-el').style.display = isAnisotropic ? 'block' : 'none';
+    document.getElementById('lbl-az').textContent = isAnisotropic ? 'Horizontal Azimuth Angle (θ_H)' : 'Conical Beam Angle (θ)';
+    updateSim();
+  }
+
+  function applyPreset(key) {
+    document.querySelectorAll('.preset-grid button').forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-' + key).classList.add('active');
+    const p = presets[key];
+    document.getElementById('s-width').value = p.width;
+    document.getElementById('s-ditch').value = p.ditch;
+    document.getElementById('s-water').value = p.water;
+    document.getElementById('s-refl').value = p.refl;
+    document.getElementById('s-az').value = p.az;
+    document.getElementById('s-el').value = p.el;
+    document.getElementById('s-freq').value = p.freq;
+    document.getElementById('s-temp').value = p.temp;
+    currentMaterial = p.mat;
+    updateSim();
+  }
+
+  function setMaterial(name, reflVal, skipUpdate = false) {
+    currentMaterial = name;
+    document.getElementById('s-refl').value = reflVal;
+    document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
+    const mapId = {
+      'Brick / Concrete': 'mat-brick',
+      'Vinyl Siding': 'mat-siding',
+      'Dry Asphalt': 'mat-asphalt',
+      'Wet Asphalt': 'mat-wet',
+      'Grass Ditch': 'mat-grass',
+      'Ditch Water': 'mat-water'
+    };
+    if (mapId[name]) document.getElementById(mapId[name]).classList.add('active');
+    if (!skipUpdate) updateSim();
+  }
+
+  function setViewMode(mode) {
+    viewMode = mode;
+    document.getElementById('view-2d').classList.toggle('active', mode === '2d');
+    document.getElementById('view-3d').classList.toggle('active', mode === '3d');
+  }
+
+  function toggleSweep() {
+    if (isSweeping) {
+      isSweeping = false;
+      const btn = document.getElementById('btn-sweep');
+      btn.textContent = '▶ Run Full-Street Sweep & Auto-Log';
+      btn.classList.remove('running');
+      return;
+    }
+    clearLogs();
+    isSweeping = true;
+    sweepProgress = 0;
+    lastLoggedStationFt = null;
+    const btn = document.getElementById('btn-sweep');
+    btn.textContent = '⏹ Stop Automated Sweep';
+    btn.classList.add('running');
+  }
+
+  function classifySurface(nx) {
+    const waterLevel = parseFloat(document.getElementById('s-water').value);
+    if (nx <= 0.16) return { feature: 'Left House Facade', mat: 'Vinyl Siding', refl: 62, inDitch: false };
+    if (nx > 0.16 && nx <= 0.30) {
+      return waterLevel > 0.2
+        ? { feature: 'Left Ditch (Submerged)', mat: 'Ditch Water', refl: 90, inDitch: true }
+        : { feature: 'Left Drainage Ditch', mat: 'Grass Ditch', refl: 22, inDitch: true };
+    }
+    if (nx > 0.30 && nx <= 0.54) return { feature: 'Crowned Asphalt Road', mat: 'Dry Asphalt', refl: 48, inDitch: false };
+    if (nx > 0.54 && nx <= 0.63) {
+      return waterLevel > 0.2
+        ? { feature: 'Right Ditch (Submerged)', mat: 'Ditch Water', refl: 90, inDitch: true }
+        : { feature: 'Right Drainage Ditch', mat: 'Grass Ditch', refl: 22, inDitch: true };
+    }
+    if (nx > 0.63 && nx < 0.79) return { feature: 'Concrete Driveway Apron', mat: 'Brick / Concrete', refl: 78, inDitch: false };
+    return { feature: 'Right House Facade', mat: 'Brick / Concrete', refl: 78, inDitch: false };
+  }
+
+  canvas.addEventListener('click', (e) => {
+    if (isSweeping) return;
+    const rect = canvas.getBoundingClientRect();
+    probeNormX = Math.max(0.14, Math.min(0.82, (e.clientX - rect.left) / rect.width));
+    probeNormY = Math.max(0.25, Math.min(0.78, (e.clientY - rect.top) / rect.height));
+
+    if (document.getElementById('chk-auto-mat').checked) {
+      const info = classifySurface(probeNormX);
+      setMaterial(info.mat, info.refl, true);
+    }
+    updateSim();
+  });
+
+  function computeEllipticalArea(distFt, azDeg, elDeg) {
+    const a = distFt * Math.tan((azDeg * Math.PI) / 180 / 2);
+    const b = distFt * Math.tan((elDeg * Math.PI) / 180 / 2);
+    return { area: Math.PI * a * b, wFt: 2 * a, hFt: 2 * b };
+  }
+
+  function evaluatePointState(nx, ny, params) {
+    const { widthFt, ditchDepth, waterLevel, refl, azDeg, elDeg, freq, temp, enableEcho } = params;
+    const sensorNormX = 0.42;
+    const signedOffsetFt = ((nx - sensorNormX) / 0.64) * widthFt;
+    const oneWayDistFt = Math.max(2.0, Math.abs(signedOffsetFt));
+    const oneWayDistM = oneWayDistFt * 0.3048;
+    const roundTripM = oneWayDistM * 2;
+    const speedOfSound = 331.3 + 0.606 * temp;
+
+    const info = classifySurface(nx);
+    const isSubmerged = info.inDitch && waterLevel > 0.2;
+
+    const attenDbM = (0.012 * freq * 1.36);
+    const effectiveAngle = isAnisotropic ? Math.sqrt(azDeg * elDeg) : azDeg;
+    const totalLossDb = attenDbM * roundTripM + (effectiveAngle * 0.45) + (isSubmerged ? 14.0 : 0);
+    const returnPct = Math.max(0, (refl / 100) * Math.pow(10, -totalLossDb / 20) * 100);
+
+    const multipathPct = enableEcho ? Math.min(45, (oneWayDistFt / widthFt) * 18 + (ditchDepth * 2.2)) : 0;
+    const { area, wFt, hFt } = computeEllipticalArea(oneWayDistFt, azDeg, elDeg);
+
+    // Positional uncertainty calculation (cm) — driven by horizontal azimuth footprint for lateral edge accuracy
+    const wavelengthCm = (speedOfSound / (freq * 1000)) * 100;
+    const lateralSpreadCm = (oneWayDistM * Math.tan((azDeg * Math.PI) / 180)) * 14;
+    const waterPenaltyCm = isSubmerged ? (waterLevel * 3.8) : 0;
+    const energyPenaltyCm = returnPct >= 5.0 ? 0.15 : 6.5;
+    const errorCm = (wavelengthCm * 0.45 + lateralSpreadCm * 0.16 + waterPenaltyCm + energyPenaltyCm);
+
+    const passEnergy = returnPct >= 5.0;
+    const passTol = errorCm <= toleranceCm;
+    const passOcclusion = !isSubmerged;
+    const isSurveyGrade = passEnergy && passTol && passOcclusion;
+
+    const elevFt = ((0.72 - ny) * 24).toFixed(1);
+    const localSpl = Math.max(40, 112 - (oneWayDistM * attenDbM) - (effectiveAngle * 0.4)).toFixed(1);
+
+    return {
+      feature: info.feature,
+      signedOffsetFt,
+      oneWayDistFt,
+      elevFt,
+      area,
+      wFt,
+      hFt,
+      returnPct,
+      multipathPct,
+      isSubmerged,
+      errorCm,
+      passEnergy,
+      passTol,
+      passOcclusion,
+      isSurveyGrade,
+      localSpl
+    };
+  }
+
+  function computeMaxSurveyRange(params) {
+    const { widthFt, refl, azDeg, elDeg, freq, temp } = params;
+    const speedOfSound = 331.3 + 0.606 * temp;
+    const attenDbM = (0.012 * freq * 1.36);
+    const effectiveAngle = isAnisotropic ? Math.sqrt(azDeg * elDeg) : azDeg;
+    const wavelengthCm = (speedOfSound / (freq * 1000)) * 100;
+
+    // 1. Max distance from return energy >= 5%
+    const maxLossDb = 20 * Math.log10((refl / 100) / 0.05) - (effectiveAngle * 0.45);
+    const maxEnergyDistFt = maxLossDb > 0 ? (maxLossDb / (2 * attenDbM)) / 0.3048 : 0;
+
+    // 2. Max distance from custom tolerance (errorCm <= toleranceCm)
+    const availSpreadCm = Math.max(0, (toleranceCm - wavelengthCm * 0.45 - 0.15) / 0.16);
+    const tanAz = Math.tan((azDeg * Math.PI) / 180);
+    const maxTolDistFt = tanAz > 0 ? ((availSpreadCm / 14) / tanAz) / 0.3048 : widthFt;
+
+    return Math.max(0, Math.min(widthFt * 0.65, maxEnergyDistFt, maxTolDistFt));
+  }
+
+  function getSimParams() {
+    const azDeg = parseFloat(document.getElementById('s-az').value);
+    const elDeg = isAnisotropic ? parseFloat(document.getElementById('s-el').value) : azDeg;
+    return {
+      widthFt: parseFloat(document.getElementById('s-width').value),
+      ditchDepth: parseFloat(document.getElementById('s-ditch').value),
+      waterLevel: parseFloat(document.getElementById('s-water').value),
+      refl: parseFloat(document.getElementById('s-refl').value),
+      azDeg,
+      elDeg,
+      freq: parseFloat(document.getElementById('s-freq').value),
+      temp: parseFloat(document.getElementById('s-temp').value),
+      enableEcho: document.getElementById('chk-echo').checked
+    };
+  }
+
+  function updateSim() {
+    const params = getSimParams();
+    document.getElementById('v-width').textContent = `${params.widthFt} ft`;
+    document.getElementById('v-ditch').textContent = `${params.ditchDepth.toFixed(1)} ft`;
+    document.getElementById('v-water').textContent = `${params.waterLevel.toFixed(1)} ft`;
+    document.getElementById('v-refl').textContent = `${params.refl}%`;
+    document.getElementById('v-az').textContent = `${params.azDeg.toFixed(1)}°`;
+    document.getElementById('v-el').textContent = `${params.elDeg.toFixed(1)}°`;
+    document.getElementById('v-freq').textContent = `${params.freq} kHz`;
+    document.getElementById('v-temp').textContent = `${params.temp}°C`;
+    document.getElementById('v-speed').textContent = `${parseFloat(document.getElementById('s-speed').value).toFixed(1)}x`;
+    document.getElementById('v-step').textContent = `${document.getElementById('s-step').value} ft`;
+
+    maxSurveyLimitFt = computeMaxSurveyRange(params);
+    const st = evaluatePointState(probeNormX, probeNormY, params);
+    const attenDbM = (0.012 * params.freq * 1.36);
+
+    document.getElementById('m-limit').textContent = `±${maxSurveyLimitFt.toFixed(1)} ft`;
+    document.getElementById('m-area').textContent = `${st.area.toFixed(2)} ft²`;
+    document.getElementById('m-atten').textContent = `${attenDbM.toFixed(2)} dB/m`;
+    document.getElementById('m-return').textContent = st.returnPct < 0.05 ? '0.0% (Extinct)' : `${st.returnPct.toFixed(1)}%`;
+
+    const card = document.getElementById('survey-card');
+    const status = document.getElementById('survey-status');
+    const list = document.getElementById('survey-criteria');
+
+    if (st.isSurveyGrade) {
+      card.classList.add('grade-pass');
+      status.style.color = '#10b981';
+      status.textContent = `✅ SURVEY-GRADE LOCK (±${st.errorCm.toFixed(1)} cm ≤ ±${toleranceCm.toFixed(1)} cm)`;
+    } else {
+      card.classList.remove('grade-pass');
+      status.style.color = '#ef4444';
+      status.textContent = `⚠️ NON-SURVEY GRADE (±${st.errorCm.toFixed(1)} cm > ±${toleranceCm.toFixed(1)} cm)`;
+    }
+
+    list.innerHTML = `
+      <li>${st.passTol ? '✔' : '✖'} Accuracy: ±${st.errorCm.toFixed(1)} cm (Target ≤ ±${toleranceCm.toFixed(1)} cm)</li>
+      <li>${st.passEnergy ? '✔' : '✖'} Return Energy: ${st.returnPct.toFixed(1)}% (Need ≥ 5.0%)</li>
+      <li>${st.passOcclusion ? '✔' : '✖'} Water Occlusion: ${st.isSubmerged ? 'Submerged Ditch' : 'Clear Line-of-Sight'}</li>
+      <li>• Beam Footprint: ${st.wFt.toFixed(2)} ft (H) × ${st.hFt.toFixed(2)} ft (V)</li>
+    `;
+
+    const sign = st.signedOffsetFt >= 0 ? '+' : '';
+    document.getElementById('probe-zone').textContent = st.feature;
+    document.getElementById('p-pos').textContent = `${sign}${st.signedOffsetFt.toFixed(1)} ft (Elev ${st.elevFt} ft)`;
+    document.getElementById('p-foot').textContent = `${st.wFt.toFixed(2)} × ${st.hFt.toFixed(2)} ft`;
+    document.getElementById('p-mat').textContent = `${currentMaterial.split(' ')[0]} (${st.localSpl} dB)`;
+    document.getElementById('p-err').textContent = `±${st.errorCm.toFixed(1)} cm`;
+    document.getElementById('p-err').style.color = st.isSurveyGrade ? '#10b981' : '#ef4444';
+
+    drawAreaChart(params, st.oneWayDistFt, st.area);
+    return st;
+  }
+
+  function drawAreaChart(params, currentDistFt, currentArea) {
+    chartCanvas.width = chartCanvas.clientWidth;
+    chartCanvas.height = chartCanvas.clientHeight;
+    const cw = chartCanvas.width;
+    const ch = chartCanvas.height;
+
+    chartCtx.fillStyle = '#0f172a';
+    chartCtx.fillRect(0, 0, cw, ch);
+
+    const padL = 32, padR = 12, padT = 16, padB = 22;
+    const plotW = cw - padL - padR;
+    const plotH = ch - padT - padB;
+    const maxD = Math.max(60, params.widthFt * 0.7);
+    const maxA = Math.max(5, computeEllipticalArea(maxD, params.azDeg, params.elDeg).area * 1.1);
+
+    // Grid lines
+    chartCtx.strokeStyle = '#1e293b';
+    chartCtx.lineWidth = 1;
+    for (let i = 0; i <= 3; i++) {
+      const gy = padT + (plotH * i) / 3;
+      chartCtx.beginPath();
+      chartCtx.moveTo(padL, gy);
+      chartCtx.lineTo(cw - padR, gy);
+      chartCtx.stroke();
+    }
+
+    // Elliptical Area Curve
+    chartCtx.strokeStyle = '#38bdf8';
+    chartCtx.lineWidth = 2;
+    chartCtx.beginPath();
+    for (let i = 0; i <= 50; i++) {
+      const d = (maxD * i) / 50;
+      const a = computeEllipticalArea(d, params.azDeg, params.elDeg).area;
+      const px = padL + (d / maxD) * plotW;
+      const py = padT + plotH - (a / maxA) * plotH;
+      if (i === 0) chartCtx.moveTo(px, py);
+      else chartCtx.lineTo(px, py);
+    }
+    chartCtx.stroke();
+
+    // Vertical Green Dashed Line for Survey-Grade Limit
+    const limitX = padL + (Math.min(maxD, maxSurveyLimitFt) / maxD) * plotW;
+    chartCtx.save();
+    chartCtx.setLineDash([4, 3]);
+    chartCtx.strokeStyle = '#10b981';
+    chartCtx.lineWidth = 1.6;
+    chartCtx.beginPath();
+    chartCtx.moveTo(limitX, padT);
+    chartCtx.lineTo(limitX, padT + plotH);
+    chartCtx.stroke();
+    chartCtx.restore();
+
+    chartCtx.fillStyle = '#10b981';
+    chartCtx.font = 'bold 9px sans-serif';
+    chartCtx.fillText(`Limit ${maxSurveyLimitFt.toFixed(0)}ft`, Math.min(cw - 48, limitX + 3), padT + 10);
+
+    // Current Probe Dot
+    const curX = padL + (Math.min(maxD, currentDistFt) / maxD) * plotW;
+    const curY = padT + plotH - (Math.min(maxA, currentArea) / maxA) * plotH;
+    chartCtx.fillStyle = '#f59e0b';
+    chartCtx.beginPath();
+    chartCtx.arc(curX, curY, 4, 0, Math.PI * 2);
+    chartCtx.fill();
+
+    // Axis Labels
+    chartCtx.fillStyle = '#64748b';
+    chartCtx.font = '9px sans-serif';
+    chartCtx.fillText(`${maxA.toFixed(1)}ft²`, 2, padT + 6);
+    chartCtx.fillText('0', 18, padT + plotH);
+    chartCtx.fillText('0 ft', padL, ch - 5);
+    chartCtx.fillText(`${Math.round(maxD)} ft`, cw - 30, ch - 5);
+  }
+
+  function logCurrentPoint() {
+    const st = updateSim();
+    const id = loggedPoints.length + 1;
+    loggedPoints.push({
+      id,
+      nx: probeNormX,
+      ny: probeNormY,
+      feature: st.feature,
+      material: currentMaterial,
+      offsetFt: st.signedOffsetFt.toFixed(1),
+      elevFt: st.elevFt,
+      areaFt2: st.area.toFixed(2),
+      footprint: `${st.wFt.toFixed(2)}x${st.hFt.toFixed(2)}`,
+      returnPct: st.returnPct.toFixed(1),
+      errorCm: st.errorCm.toFixed(1),
+      tolCm: toleranceCm.toFixed(1),
+      grade: st.isSurveyGrade ? 'PASS' : 'FAIL'
+    });
+    renderLogTable();
+  }
+
+  function clearLogs() {
+    loggedPoints = [];
+    renderLogTable();
+  }
+
+  function renderLogTable() {
+    document.getElementById('log-count').textContent = loggedPoints.length;
+    const tbody = document.getElementById('log-tbody');
+    if (loggedPoints.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="color:#64748b; text-align:center;">Click map or Run Sweep to log points</td></tr>';
+      return;
+    }
+    tbody.innerHTML = loggedPoints.map(p => `
+      <tr>
+        <td>${p.id}</td>
+        <td>${p.feature.split(' ')[0]}</td>
+        <td>${p.offsetFt}</td>
+        <td>${p.areaFt2}ft²</td>
+        <td>±${p.errorCm}</td>
+        <td class="${p.grade === 'PASS' ? 'pass-tag' : 'fail-tag'}">${p.grade}</td>
+      </tr>
+    `).join('');
+  }
+
+  function exportCSV() {
+    if (loggedPoints.length === 0) {
+      alert('No survey points logged yet. Click on the map or run an automated sweep first.');
+      return;
+    }
+    const headers = ['Point_ID', 'Feature', 'Material', 'Offset_ft', 'Elevation_ft', 'Footprint_HxV_ft', 'Area_sqft', 'Return_Energy_Pct', 'Uncertainty_cm', 'Tolerance_cm', 'Survey_Grade'];
+    const rows = loggedPoints.map(p => [
+      p.id, `"${p.feature}"`, `"${p.material}"`, p.offsetFt, p.elevFt, `"${p.footprint}"`, p.areaFt2, p.returnPct, p.errorCm, p.tolCm, p.grade
+    ].join(','));
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('download', 'street_survey_anisotropic_log.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function project(x, y, z, w, h) {
+    if (viewMode === '2d') return { x, y };
+    const yaw = (parseFloat(document.getElementById('s-yaw').value) * Math.PI) / 180;
+    const cx = w * 0.5;
+    const dx = x - cx;
+    const px = cx + dx * Math.cos(yaw) + z * Math.sin(yaw);
+    const py = y - z * 0.35 + dx * Math.sin(yaw) * 0.15;
+    return { x: px, y: py };
+  }
+
+  function drawProfileLayer(w, h, groundY, ditchPx, waterPx, zOffset, strokeStyle, fillHouses) {
+    const pts = [
+      { x: w * 0.08, y: groundY - 120 },
+      { x: w * 0.15, y: groundY - 120 },
+      { x: w * 0.15, y: groundY },
+      { x: w * 0.21, y: groundY },
+      { x: w * 0.25, y: groundY + ditchPx },
+      { x: w * 0.30, y: groundY },
+      { x: w * 0.42, y: groundY - 5 },
+      { x: w * 0.54, y: groundY },
+      { x: w * 0.58, y: groundY + ditchPx },
+      { x: w * 0.63, y: groundY },
+      { x: w * 0.79, y: groundY - 8 },
+      { x: w * 0.79, y: groundY - 130 },
+      { x: w * 0.85, y: groundY - 165 },
+      { x: w * 0.91, y: groundY - 130 }
+    ];
+
+    if (waterPx > 2 && fillHouses) {
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+      const wTop = groundY + ditchPx - waterPx;
+      // Left Ditch Water
+      const l1 = project(w * 0.22, wTop, zOffset, w, h);
+      const l2 = project(w * 0.29, wTop, zOffset, w, h);
+      const l3 = project(w * 0.25, groundY + ditchPx, zOffset, w, h);
+      ctx.beginPath();
+      ctx.moveTo(l1.x, l1.y); ctx.lineTo(l2.x, l2.y); ctx.lineTo(l3.x, l3.y);
+      ctx.closePath(); ctx.fill();
+
+      // Right Ditch Water
+      const r1 = project(w * 0.55, wTop, zOffset, w, h);
+      const r2 = project(w * 0.62, wTop, zOffset, w, h);
+      const r3 = project(w * 0.58, groundY + ditchPx, zOffset, w, h);
+      ctx.beginPath();
+      ctx.moveTo(r1.x, r1.y); ctx.lineTo(r2.x, r2.y); ctx.lineTo(r3.x, r3.y);
+      ctx.closePath(); ctx.fill();
+    }
+
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => {
+      const p = project(pt.x, pt.y, zOffset, w, h);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+  }
+
+  function render() {
+    canvas.width = canvas.clientWidth;
+    canvas.height = canvas.clientHeight;
+    const w = canvas.width;
+    const h = canvas.height;
+    const groundY = h * 0.72;
+
+    const params = getSimParams();
+    const ditchPx = params.ditchDepth * 11;
+    const waterPx = Math.min(ditchPx, params.waterLevel * 11);
+
+    // Automated Sweep Progression
+    if (isSweeping) {
+      const speed = parseFloat(document.getElementById('s-speed').value);
+      const stepFt = parseFloat(document.getElementById('s-step').value);
+      sweepProgress += 0.0025 * speed;
+
+      if (sweepProgress >= 1.0) {
+        sweepProgress = 1.0;
+        isSweeping = false;
+        const btn = document.getElementById('btn-sweep');
+        btn.textContent = '▶ Run Full-Street Sweep & Auto-Log';
+        btn.classList.remove('running');
+      }
+
+      probeNormX = 0.15 + sweepProgress * 0.64;
+      probeNormY = 0.58 + Math.sin(sweepProgress * Math.PI * 3) * 0.08;
+
+      if (document.getElementById('chk-auto-mat').checked) {
+        const info = classifySurface(probeNormX);
+        setMaterial(info.mat, info.refl, true);
+      }
+
+      const currentStationFt = sweepProgress * params.widthFt;
+      if (lastLoggedStationFt === null || (currentStationFt - lastLoggedStationFt) >= stepFt || sweepProgress >= 1.0) {
+        lastLoggedStationFt = currentStationFt;
+        logCurrentPoint();
+      } else {
+        updateSim();
+      }
+    }
+
+    ctx.fillStyle = '#060b14';
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw Street Corridor (2D or 3D Extruded)
+    if (viewMode === '3d') {
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 90, '#1e293b', false);
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 45, '#273549', false);
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 0, '#475569', true);
+    } else {
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 0, '#475569', true);
+    }
+
+    // Vertical Green Dashed Survey-Grade Limit Lines (Left & Right of Sensor Centerline)
+    const sensorNormX = 0.42;
+    const limitNormDelta = (maxSurveyLimitFt / params.widthFt) * 0.64;
+    const leftLimitX = w * Math.max(0.05, sensorNormX - limitNormDelta);
+    const rightLimitX = w * Math.min(0.95, sensorNormX + limitNormDelta);
+
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+
+    const lTop = project(leftLimitX, h * 0.16, 0, w, h);
+    const lBot = project(leftLimitX, groundY + ditchPx + 24, 0, w, h);
+    ctx.beginPath(); ctx.moveTo(lTop.x, lTop.y); ctx.lineTo(lBot.x, lBot.y); ctx.stroke();
+
+    const rTop = project(rightLimitX, h * 0.16, 0, w, h);
+    const rBot = project(rightLimitX, groundY + ditchPx + 24, 0, w, h);
+    ctx.beginPath(); ctx.moveTo(rTop.x, rTop.y); ctx.lineTo(rBot.x, rBot.y); ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(`◀ SURVEY LIMIT (-${maxSurveyLimitFt.toFixed(0)} ft)`, lTop.x + 5, lTop.y + 12);
+    ctx.fillText(`SURVEY LIMIT (+${maxSurveyLimitFt.toFixed(0)} ft) ▶`, rTop.x - 132, rTop.y + 12);
+
+    // Feature Labels
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px sans-serif';
+    const lblLeft = project(w * 0.085, groundY - 128, 0, w, h);
+    const lblDitchL = project(w * 0.23, groundY + ditchPx + 16, 0, w, h);
+    const lblRoad = project(w * 0.39, groundY + 18, 0, w, h);
+    const lblDitchR = project(w * 0.56, groundY + ditchPx + 16, 0, w, h);
+    const lblDrive = project(w * 0.67, groundY + 18, 0, w, h);
+    const lblRight = project(w * 0.78, groundY - 172, 0, w, h);
+
+    ctx.fillText('Left House', lblLeft.x, lblLeft.y);
+    ctx.fillText('Left Ditch', lblDitchL.x, lblDitchL.y);
+    ctx.fillText(`Roadway (${params.widthFt} ft Corridor)`, lblRoad.x, lblRoad.y);
+    ctx.fillText('Right Ditch', lblDitchR.x, lblDitchR.y);
+    ctx.fillText('Driveway', lblDrive.x, lblDrive.y);
+    ctx.fillText('Right House', lblRight.x, lblRight.y);
+
+    // Sensor Array Tripod
+    const sensor = project(w * sensorNormX, groundY - 35, 0, w, h);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(sensor.x, sensor.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Target Probe Coordinates
+    const target = project(w * probeNormX, h * probeNormY, 0, w, h);
+    const spreadV = params.elDeg * 3.2;
+    const spreadH = params.azDeg * 1.4;
+
+    // Multi-Bounce Wall/Ditch Echoes
+    if (params.enableEcho) {
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.65)';
+      ctx.lineWidth = 1.5;
+      const ditchBounce = project(w * (probeNormX > sensorNormX ? 0.58 : 0.25), groundY + ditchPx, 0, w, h);
+      ctx.beginPath();
+      ctx.moveTo(target.x, target.y);
+      ctx.lineTo(ditchBounce.x, ditchBounce.y);
+      ctx.lineTo(sensor.x, sensor.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Gaussian Voxel Beam Cone
+    const grad = ctx.createLinearGradient(sensor.x, sensor.y, target.x, target.y);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+    grad.addColorStop(0.7, 'rgba(245, 158, 11, 0.28)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0.45)');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(sensor.x, sensor.y);
+    ctx.lineTo(target.x, target.y - spreadV);
+    ctx.lineTo(target.x, target.y + spreadV);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated Anisotropic Elliptical Voxel Wavefronts
+    pulsePhase = (pulsePhase + 0.012) % 1;
+    for (let i = 0; i < 6; i++) {
+      const t = (pulsePhase + i / 6) % 1;
+      const vx = sensor.x + (target.x - sensor.x) * t;
+      const vy = sensor.y + (target.y - sensor.y) * t;
+      const rx = 2 + t * spreadH;
+      const ry = 3 + t * spreadV;
+
+      ctx.strokeStyle = t > 0.85 ? '#10b981' : '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(vx, vy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Logged Survey Markers
+    loggedPoints.forEach(pt => {
+      const mPos = project(w * pt.nx, h * pt.ny, 0, w, h);
+      ctx.fillStyle = pt.grade === 'PASS' ? '#10b981' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(mPos.x, mPos.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Active Probe Reticle (Elliptical Footprint Preview)
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(target.x, target.y, Math.max(5, spreadH), Math.max(8, spreadV * 0.5), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    requestAnimationFrame(render);
+  }
+
+  updateSim();
+  render();
+</script>
+</body>
+</html>

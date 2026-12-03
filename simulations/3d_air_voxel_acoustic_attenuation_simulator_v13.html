@@ -1,0 +1,3123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Air Voxel Acoustic Attenuation Simulator v13 (ISO 9613-1 • Sound Room Gaussian Splatting &amp; Multi-Property Telemetry)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #070b14;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+  }
+  #sidebar {
+    width: 365px;
+    min-width: 365px;
+    background: #0d1322;
+    border-right: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 13px;
+    gap: 10px;
+  }
+  #sidebar::-webkit-scrollbar { width: 6px; }
+  #sidebar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  .header-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .version-badge {
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(56, 189, 248, 0.16);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+  .header-sub {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .metric-card {
+    background: #131c31;
+    border: 1px solid #1e293b;
+    border-radius: 7px;
+    padding: 7px 10px;
+  }
+  .metric-label {
+    font-size: 9.5px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .metric-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: #38bdf8;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-val.orange { color: #fb923c; }
+  .metric-val.green { color: #34d399; }
+  .metric-val.red { color: #f87171; }
+  .section {
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .section-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .preset-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .preset-btn {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .preset-btn:hover { background: #283548; border-color: #38bdf8; }
+  .preset-btn.danger:hover { border-color: #f87171; color: #fca5a5; }
+  .preset-btn.active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: #38bdf8;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.16);
+  }
+  .opt-btn {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(56, 189, 248, 0.2));
+    color: #6ee7b7;
+    border: 1px solid #10b981;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
+  }
+  .opt-btn:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(56, 189, 248, 0.32));
+    border-color: #34d399;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);
+  }
+  .opt-result {
+    font-size: 10.5px;
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 5px;
+    padding: 5px 8px;
+    line-height: 1.35;
+    display: none;
+  }
+  .opt-result.visible { display: block; }
+  .env-mode-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 5px;
+  }
+  .env-mode-btn {
+    background: #162033;
+    border: 1px solid #26334d;
+    border-radius: 6px;
+    padding: 5px 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .env-mode-btn:hover { border-color: #38bdf8; color: #e2e8f0; }
+  .env-mode-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: #38bdf8;
+    color: #f8fafc;
+  }
+  .toggle-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #162033;
+    border: 1px solid #26334d;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 11px;
+    color: #cbd5e1;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .toggle-pill:hover { border-color: #38bdf8; }
+  .toggle-pill input[type="checkbox"] {
+    accent-color: #818cf8;
+    cursor: pointer;
+    width: 13px;
+    height: 13px;
+  }
+  select.scientific-select {
+    width: 100%;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+  }
+  select.scientific-select:hover, select.scientific-select:focus {
+    border-color: #38bdf8;
+  }
+  .shape-chips {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .shape-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #0f172a;
+    border: 1px solid #1e293b;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+    color: #94a3b8;
+    cursor: pointer;
+    user-select: none;
+  }
+  .shape-chip.active {
+    border-color: #38bdf8;
+    color: #e2e8f0;
+    background: rgba(56, 189, 248, 0.1);
+  }
+  .shape-chip input { accent-color: #38bdf8; cursor: pointer; }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .control-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #cbd5e1;
+  }
+  .control-val {
+    font-weight: 700;
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+  }
+  .control-val.highlight { color: #fb923c; }
+  .control-val.indigo { color: #a5b4fc; }
+  .control-val.green { color: #34d399; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+    height: 4px;
+    background: #1e293b;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  #main-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+  }
+  #canvas-container {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    background: radial-gradient(circle at 50% 45%, #0f172a 0%, #050811 100%);
+  }
+  #simCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  #simCanvas:active { cursor: grabbing; }
+  .overlay-legend {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(13, 19, 34, 0.88);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 11px;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+    max-width: 315px;
+  }
+  .legend-title { font-weight: 700; color: #f8fafc; margin-bottom: 5px; }
+  .legend-item { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; color: #cbd5e1; font-size: 10.5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .splat-gradient-bar {
+    height: 6px;
+    border-radius: 3px;
+    margin-top: 5px;
+    background: linear-gradient(90deg, rgba(99,102,241,0.2) 0%, #38bdf8 28%, #34d399 54%, #ff7a12 82%, #fff3e0 100%);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .splat-gradient-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9.5px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .phase-pill {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(13, 19, 34, 0.9);
+    border: 1px solid #334155;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #38bdf8;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+  .phase-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 8px #38bdf8;
+  }
+
+  /* Interactive 3D Voxel Telemetry Inspector HUD */
+  #probe-hud {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    width: 300px;
+    background: rgba(11, 17, 30, 0.91);
+    border: 1px solid #2b3b55;
+    border-radius: 9px;
+    padding: 10px 12px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    font-size: 11px;
+    z-index: 10;
+  }
+  .probe-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 6px;
+    margin-bottom: 7px;
+  }
+  .probe-title {
+    font-weight: 700;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .swatch-box {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.45);
+    display: inline-block;
+    background: #38bdf8;
+  }
+  .probe-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .probe-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 9.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .probe-btn:hover { border-color: #38bdf8; color: #ffffff; }
+  .probe-btn.active {
+    background: rgba(251, 146, 60, 0.22);
+    border-color: #fb923c;
+    color: #fdba74;
+  }
+  .probe-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 8px;
+  }
+  .probe-cell {
+    background: rgba(19, 28, 49, 0.72);
+    border: 1px solid rgba(30, 41, 59, 0.9);
+    border-radius: 5px;
+    padding: 4px 7px;
+  }
+  .probe-k {
+    font-size: 9px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .probe-v {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f1f5f9;
+    font-variant-numeric: tabular-nums;
+    margin-top: 1px;
+  }
+  .probe-footer {
+    margin-top: 6px;
+    font-size: 9.5px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  #chart-panel {
+    height: 185px;
+    min-height: 185px;
+    background: #0b101d;
+    border-top: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 14px 6px 14px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    margin-bottom: 4px;
+    gap: 10px;
+  }
+  .chart-title { font-weight: 700; color: #e2e8f0; }
+  .chart-legend-inline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 10.5px;
+    color: #cbd5e1;
+  }
+  .chart-status { font-weight: 600; color: #fb923c; font-variant-numeric: tabular-nums; }
+  #chartCanvas {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div>
+    <div class="header-title">
+      <span>Air Voxel Attenuation Simulator</span>
+      <span class="version-badge">v13</span>
+    </div>
+    <div class="header-sub">ISO 9613-1 • Sound Room Anisotropic Gaussian Splatting</div>
+  </div>
+
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-label">Round-Trip Path</div>
+      <div class="metric-val" id="m-roundtrip">90.0 ft (27.4 m)</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Round-Trip ToF</div>
+      <div class="metric-val" id="m-tof">79.8 ms</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Air Attenuation (ISO)</div>
+      <div class="metric-val orange" id="m-atten">0.46 dB/m</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Return Energy @ 0 ft</div>
+      <div class="metric-val green" id="m-return">1.12% (-19.5 dB)</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Environment Presets &amp; Solver</div>
+    <div class="preset-row">
+      <button class="preset-btn active" id="btnSoundRoomPreset" onclick="applyPreset('soundroom')">Sound Room (Default)</button>
+      <button class="preset-btn" id="btnForestPreset" onclick="applyPreset('forest')">Small Forest</button>
+      <button class="preset-btn" onclick="applyPreset('lab')">Clear Lab (20°C)</button>
+      <button class="preset-btn" onclick="applyPreset('humid')">Humid Lot (30°C)</button>
+      <button class="preset-btn" onclick="applyPreset('smoke')">Hot Smoke Plume</button>
+      <button class="preset-btn danger" onclick="applyPreset('zero')">Extreme Loss (0%)</button>
+    </div>
+    <button class="opt-btn" id="btnOptimizeMaxRange" onclick="optimizeMaxDistance()">
+      <span>⚡ Optimize Max Distance</span>
+    </button>
+    <div class="opt-result" id="optResultNote"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">
+      <span>3D Gaussian Splatting &amp; Colormap</span>
+      <span style="font-size:9.5px; color:#38bdf8;" id="voxelCountTag">3,080 Voxels</span>
+    </div>
+    <div class="env-mode-row">
+      <button class="env-mode-btn active" id="mode-soundroom" onclick="setSceneMode('soundroom')">Sound Room</button>
+      <button class="env-mode-btn" id="mode-forest" onclick="setSceneMode('forest')">Forest Grove</button>
+      <button class="env-mode-btn" id="mode-none" onclick="setSceneMode('none')">Free Air</button>
+    </div>
+
+    <label class="toggle-pill" title="Render 3D air lattice with anisotropic elliptical Gaussian splatting">
+      <input type="checkbox" id="chk-gaussianSplat" checked>
+      <span>Anisotropic 3D Gaussian Splatting (Elliptical)</span>
+    </label>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Gaussian Splat Property Colormap</span>
+      </div>
+      <select id="sel-colorMap" class="scientific-select">
+        <option value="composite">1. Composite Energy &amp; Collision (Cyan → Amber → White)</option>
+        <option value="pressure">2. Instantaneous Pressure p(Pa) &amp; Phase (Blue / Red)</option>
+        <option value="dissipation">3. Energy Dissipation Rate ΔE/dt (Boundary Loss)</option>
+        <option value="temperature">4. Micro-Temperature T &amp; ΔT (Viscous Heating)</option>
+        <option value="collision">5. Collision &amp; Scattering Index Σ_coll</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>Gaussian Splat Covariance Radius</span>
+        <span class="control-val indigo" id="v-splatScale">1.25x</span>
+      </div>
+      <input type="range" id="s-splatScale" min="0.45" max="2.4" step="0.05" value="1.25">
+    </div>
+
+    <div id="soundRoomShapesPanel" style="display:flex; flex-direction:column; gap:6px;">
+      <div class="control-header">
+        <span style="font-size:10.5px; color:#94a3b8;">Chamber Test Obstacles &amp; Multi-Bounce</span>
+      </div>
+      <div class="shape-chips">
+        <label class="shape-chip active" id="chip-sphere">
+          <input type="checkbox" id="shp-sphere" checked>
+          <span>Sphere (Diffract)</span>
+        </label>
+        <label class="shape-chip active" id="chip-prism">
+          <input type="checkbox" id="shp-prism" checked>
+          <span>Prism Wedge</span>
+        </label>
+        <label class="shape-chip active" id="chip-cylinder">
+          <input type="checkbox" id="shp-cylinder" checked>
+          <span>Resonant Cylinder</span>
+        </label>
+        <label class="shape-chip active" id="chip-cube">
+          <input type="checkbox" id="shp-cube" checked>
+          <span>Cubic Baffle</span>
+        </label>
+      </div>
+      <label class="toggle-pill" style="margin-top:2px;">
+        <input type="checkbox" id="chk-multiBounce" checked>
+        <span>Secondary Wall &amp; Obstacle Wave Reflections</span>
+      </label>
+    </div>
+
+    <div id="forestControlsPanel" style="display:none; flex-direction:column; gap:6px;">
+      <div class="control-group">
+        <div class="control-header">
+          <span>Canopy Foliage Density &amp; Scatter</span>
+          <span class="control-val green" id="v-canopyDensity">75%</span>
+        </div>
+        <input type="range" id="s-canopyDensity" min="20" max="100" step="5" value="75">
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Range &amp; Acoustic Geometry</div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Chamber / Wall Distance (1-Way)</span>
+        <span class="control-val highlight" id="v-targetDist">45 ft (13.7 m)</span>
+      </div>
+      <input type="range" id="s-targetDist" min="10" max="200" step="1" value="45">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>End-Wall / Wedge Reflectivity</span>
+        <span class="control-val" id="v-wallRefl">32%</span>
+      </div>
+      <input type="range" id="s-wallRefl" min="5" max="100" step="1" value="32">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Beam Cone Angle</span>
+        <span class="control-val" id="v-beamAngle">36°</span>
+      </div>
+      <input type="range" id="s-beamAngle" min="6" max="55" step="1" value="36">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Atmospheric &amp; Signal Physics</div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Chirp Carrier Frequency</span>
+        <span class="control-val" id="v-freq">20 kHz</span>
+      </div>
+      <input type="range" id="s-freq" min="12" max="45" step="1" value="20">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Relative Humidity</span>
+        <span class="control-val" id="v-humidity">50%</span>
+      </div>
+      <input type="range" id="s-humidity" min="5" max="98" step="1" value="50">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Ambient Temperature (Floor)</span>
+        <span class="control-val" id="v-temp">21°C (343.8 m/s)</span>
+      </div>
+      <input type="range" id="s-temp" min="-10" max="85" step="1" value="21">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Smoke / Particulate Density</span>
+        <span class="control-val" id="v-smoke">0%</span>
+      </div>
+      <input type="range" id="s-smoke" min="0" max="100" step="1" value="0">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Voxel Vibration &amp; Thermal Glow</div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Particle Velocity Scale</span>
+        <span class="control-val" id="v-vibAmp">1.1x</span>
+      </div>
+      <input type="range" id="s-vibAmp" min="0.2" max="2.5" step="0.1" value="1.1">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Thermal Relaxation Decay (τ)</span>
+        <span class="control-val" id="v-decayTau">0.80 s</span>
+      </div>
+      <input type="range" id="s-decayTau" min="0.15" max="2.0" step="0.05" value="0.80">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Wall Splat Imprint Hold</span>
+        <span class="control-val highlight" id="v-wallSplatHold">2.00 s</span>
+      </div>
+      <input type="range" id="s-wallSplatHold" min="0.5" max="4.0" step="0.1" value="2.00">
+    </div>
+    <div class="control-group">
+      <div class="control-header">
+        <span>Wave Slow-Motion Speed</span>
+        <span class="control-val" id="v-simSpeed">1.0x</span>
+      </div>
+      <input type="range" id="s-simSpeed" min="0.2" max="2.0" step="0.1" value="1.0">
+    </div>
+  </div>
+</div>
+
+<div id="main-area">
+  <div id="canvas-container">
+    <canvas id="simCanvas"></canvas>
+
+    <div class="overlay-legend" id="overlayLegend">
+      <div class="legend-title" id="legendTitle">3D Anisotropic Gaussian Splatting (Composite Mode)</div>
+      <div class="legend-item" id="leg-item-1"><span class="dot" style="background:#38bdf8; box-shadow:0 0 6px #38bdf8;"></span>Quiescent Air Voxel (Ambient Medium)</div>
+      <div class="legend-item" id="leg-item-2"><span class="dot" style="background:#34d399; box-shadow:0 0 6px #34d399;"></span>Diffraction &amp; Acoustic Scatter Halo</div>
+      <div class="legend-item" id="leg-item-3"><span class="dot" style="background:#ff7a12; box-shadow:0 0 8px #ff7a12;"></span>Active Damping / Obstacle Surface Collision</div>
+      <div class="splat-gradient-bar" id="legendGradientBar"></div>
+      <div class="splat-gradient-labels" id="legendGradientLabels">
+        <span>Wake Shadow</span>
+        <span>Baseline Air</span>
+        <span>Scatter</span>
+        <span>Peak Collision</span>
+      </div>
+    </div>
+
+    <div class="phase-pill" id="phasePill">
+      <span class="phase-dot" id="phaseDot"></span>
+      <span id="phaseText">CHAMBER PULSE: 0 → 45 ft</span>
+    </div>
+
+    <!-- Interactive 3D Voxel Telemetry Inspector HUD -->
+    <div id="probe-hud">
+      <div class="probe-header">
+        <div class="probe-title">
+          <span class="swatch-box" id="probeSwatch"></span>
+          <span id="probeTitleText">3D Voxel Probe #1482</span>
+        </div>
+        <div class="probe-actions">
+          <button class="probe-btn active" id="btnAutoHotspot" onclick="toggleAutoHotspot()" title="Automatically lock probe onto peak collision/energy voxel">Auto-Peak</button>
+          <button class="probe-btn" id="btnUnlockProbe" onclick="unlockProbe()" title="Hover or click canvas to inspect any voxel">Free Hover</button>
+        </div>
+      </div>
+      <div class="probe-grid">
+        <div class="probe-cell">
+          <div class="probe-k">Position (X, Y, Z)</div>
+          <div class="probe-v" id="p-pos">0.0, 0.0, 22.5 ft</div>
+        </div>
+        <div class="probe-cell">
+          <div class="probe-k">Energy E &amp; ΔE/dt</div>
+          <div class="probe-v" id="p-energy" style="color:#fb923c;">0.00 mJ/m³ (0.0)</div>
+        </div>
+        <div class="probe-cell">
+          <div class="probe-k">Pressure p &amp; SPL</div>
+          <div class="probe-v" id="p-pressure" style="color:#38bdf8;">0.00 Pa (74.0 dB)</div>
+        </div>
+        <div class="probe-cell">
+          <div class="probe-k">Micro-Temp T &amp; ΔT</div>
+          <div class="probe-v" id="p-temp" style="color:#34d399;">21.00°C (+0.0 mK)</div>
+        </div>
+        <div class="probe-cell">
+          <div class="probe-k">Particle Vel |u|</div>
+          <div class="probe-v" id="p-vel">0.0 mm/s</div>
+        </div>
+        <div class="probe-cell">
+          <div class="probe-k">Collision / Occlusion</div>
+          <div class="probe-v" id="p-coll" style="color:#c084fc;">0% • 0% Shadow</div>
+        </div>
+      </div>
+      <div class="probe-footer">
+        <span id="p-zone">Zone: Free Chamber Corridor</span>
+        <span id="p-rgb">RGB(56, 189, 248)</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="chart-panel">
+    <div class="chart-header">
+      <span class="chart-title" id="chartTitle">Sound Room Axial Profile (0 → 90 ft) — Energy Decay &amp; Collision/Scatter Intensity</span>
+      <div class="chart-legend-inline">
+        <span><span style="color:#ff7a12;">━━</span> Energy (%)</span>
+        <span><span style="color:#38bdf8;">╌╌</span> Collision &amp; Scatter Index</span>
+        <span class="chart-status" id="chartStatus">Active Orange Voxels: 0.0%</span>
+      </div>
+    </div>
+    <canvas id="chartCanvas"></canvas>
+  </div>
+</div>
+
+<script>
+const simCanvas = document.getElementById('simCanvas');
+const simCtx = simCanvas.getContext('2d');
+const chartCanvas = document.getElementById('chartCanvas');
+const chartCtx = chartCanvas.getContext('2d');
+
+// Matched-filter LFM chirp receiver detection floor (-55 dB dynamic range)
+const NOISE_FLOOR_ENERGY = Math.pow(10, -55 / 10);
+const MAX_RANGE_LIMIT_FT = 200;
+const P_REF = 20e-6; // 20 µPa reference acoustic pressure
+
+const state = {
+  targetDistFt: 45,
+  wallRefl: 0.32,
+  beamAngle: 36,
+  freqKhz: 20,
+  humidity: 50,
+  tempC: 21,
+  smoke: 0,
+  vibAmp: 1.1,
+  decayTau: 0.80,
+  wallSplatHold: 2.0,
+  simSpeed: 1.0,
+  gaussianSplat: true,
+  sceneMode: 'soundroom', // Default to Sound Room realism!
+  colorMap: 'composite',  // 'composite' | 'pressure' | 'dissipation' | 'temperature' | 'collision'
+  splatScale: 1.25,
+  canopyDensity: 0.75,
+  multiBounce: true,
+  shapes: {
+    sphere: true,
+    prism: true,
+    cylinder: true,
+    cube: true
+  },
+  yaw: 0.48,
+  pitch: 0.25,
+  zoom: 1.06,
+  pulseCycle: 0,
+  wallFlash: 0,
+  wallSplats: [],
+  wallSplatTimer: 0,
+  wallSplatPeakIntensity: 0,
+  zeroDotTimer: 0,
+  zeroDotDistFt: null,
+  zeroDotTriggeredThisCycle: false,
+  // Interactive 3D Voxel Probe State
+  probeMode: 'auto', // 'auto' | 'hover' | 'locked'
+  selectedVoxelIdx: 1482,
+  mouseX: -1,
+  mouseY: -1,
+  mouseInside: false
+};
+
+// Build 3D conical voxel lattice from 0 to 200 ft (used in Free Air mode)
+const coneVoxels = [];
+const NUM_SLICES = 42;
+for (let s = 1; s <= NUM_SLICES; s++) {
+  const frac = s / NUM_SLICES;
+  const distFt = frac * MAX_RANGE_LIMIT_FT;
+  const rings = frac < 0.25 ? 1 : (frac < 0.6 ? 2 : 3);
+  coneVoxels.push(createVoxelRecord(coneVoxels.length, 0, 0, frac, distFt));
+  for (let r = 1; r <= rings; r++) {
+    const rFrac = r / rings;
+    const count = r * 6;
+    for (let k = 0; k < count; k++) {
+      const ang = (k / count) * Math.PI * 2 + s * 0.21;
+      coneVoxels.push(createVoxelRecord(coneVoxels.length, Math.cos(ang) * rFrac, Math.sin(ang) * rFrac, frac, distFt));
+    }
+  }
+}
+
+// High-resolution 3D volumetric lattice for Sound Room and Forest Grove modes (14 x 11 x 20 = 3,080 voxels)
+const roomVoxels = [];
+const NX = 14, NY = 11, NZ = 20;
+for (let iz = 1; iz <= NZ; iz++) {
+  const nz = iz / (NZ + 0.5);
+  for (let iy = 0; iy < NY; iy++) {
+    const ny = (iy / (NY - 1)) * 2 - 1;
+    for (let ix = 0; ix < NX; ix++) {
+      const nx = (ix / (NX - 1)) * 2 - 1;
+      roomVoxels.push(createVoxelRecord(roomVoxels.length, nx, ny, nz, 0));
+    }
+  }
+}
+
+function createVoxelRecord(id, nx, ny, nz, distFt) {
+  return {
+    id,
+    nx,
+    ny,
+    nz,
+    distFt,
+    wx: 0,
+    wy: 0,
+    wz: distFt,
+    // Multi-property physical fields
+    energy: 0,             // Normalized acoustic energy [0..1]
+    prevEnergy: 0,         // Previous frame energy for dE/dt
+    dEdt: 0,               // Rate of energy change / dissipation (1/s)
+    energyDensityMJ: 0,    // mJ/m³
+    pressurePa: 0,         // Instantaneous signed acoustic pressure (Pa)
+    splDb: 35,             // Sound Pressure Level (dB re 20 µPa)
+    velX: 0,               // Particle velocity vector (mm/s)
+    velY: 0,
+    velZ: 0,
+    velMag: 0,             // |u| in mm/s
+    tempC: 21.0,           // Local micro-temperature (°C)
+    deltaTempMK: 0,        // Acoustic viscous/relaxation heating (mK)
+    collisionIndex: 0,     // Obstacle/wall collision & scatter intensity [0..1]
+    shadowFactor: 1.0,     // Transmittance (1 = unoccluded, <1 = shadow wake)
+    scatterBoost: 0.0,     // Boundary-layer scattering boost
+    insideShape: false,
+    zoneLabel: 'Free Chamber Air',
+    splatRGB: [56, 189, 248],
+    vibPhase: Math.random() * Math.PI * 2,
+    dispX: 0,
+    dispY: 0,
+    dispZ: 0,
+    screenX: 0,
+    screenY: 0
+  };
+}
+
+function getRoomDimensions() {
+  const L = state.targetDistFt;
+  const halfW = Math.max(14, L * 0.36);
+  const halfH = Math.max(10.5, L * 0.26);
+  return { L, halfW, halfH };
+}
+
+function getForestDimensions() {
+  const L = state.targetDistFt;
+  const halfW = Math.max(26, L * 0.36);
+  const floorY = -18;
+  const canopyTopY = 24;
+  return { L, halfW, floorY, canopyTopY };
+}
+
+// Procedural grove of 13 conifer & deciduous trees
+const FOREST_TREE_SPECS = [
+  { nx: -0.18, nz: 0.22, type: 'pine', height: 27, trunkR: 0.95, crownR: 4.8 },
+  { nx:  0.24, nz: 0.26, type: 'oak',  height: 25, trunkR: 1.15, crownR: 6.2 },
+  { nx: -0.62, nz: 0.30, type: 'pine', height: 30, trunkR: 1.05, crownR: 5.4 },
+  { nx:  0.65, nz: 0.35, type: 'pine', height: 28, trunkR: 1.00, crownR: 5.0 },
+  { nx:  0.04, nz: 0.42, type: 'pine', height: 26, trunkR: 0.90, crownR: 4.6 },
+  { nx: -0.36, nz: 0.48, type: 'oak',  height: 29, trunkR: 1.25, crownR: 6.8 },
+  { nx:  0.42, nz: 0.54, type: 'pine', height: 31, trunkR: 1.10, crownR: 5.5 },
+  { nx: -0.74, nz: 0.60, type: 'oak',  height: 26, trunkR: 1.10, crownR: 6.0 },
+  { nx: -0.12, nz: 0.65, type: 'oak',  height: 28, trunkR: 1.20, crownR: 6.4 },
+  { nx:  0.72, nz: 0.68, type: 'oak',  height: 27, trunkR: 1.15, crownR: 6.1 },
+  { nx:  0.22, nz: 0.76, type: 'pine', height: 32, trunkR: 1.15, crownR: 5.6 },
+  { nx: -0.45, nz: 0.82, type: 'pine', height: 29, trunkR: 1.05, crownR: 5.2 },
+  { nx:  0.02, nz: 0.88, type: 'oak',  height: 30, trunkR: 1.30, crownR: 6.9 }
+];
+
+function getForestTrees() {
+  const { L, halfW, floorY } = getForestDimensions();
+  const scaleFactor = Math.max(0.75, Math.min(1.35, L / 120));
+  return FOREST_TREE_SPECS.map((t, idx) => ({
+    id: `tree-${idx}`,
+    type: t.type,
+    x: t.nx * halfW,
+    baseY: floorY,
+    z: t.nz * L,
+    height: t.height * scaleFactor,
+    trunkR: t.trunkR * scaleFactor,
+    crownR: t.crownR * scaleFactor * (0.85 + state.canopyDensity * 0.25)
+  }));
+}
+
+function getScientificShapes() {
+  const { L, halfW, halfH } = getRoomDimensions();
+  const list = [];
+
+  if (state.shapes.sphere) {
+    list.push({
+      id: 'sphere',
+      name: 'Acoustic Sphere',
+      subtitle: 'Mie/Rayleigh Diffraction',
+      x: -halfW * 0.35,
+      y: halfH * 0.16,
+      z: L * 0.33,
+      r: Math.min(halfW, halfH) * 0.30,
+      absorption: 0.68,
+      reflectivity: 0.82,
+      color: '#38bdf8'
+    });
+  }
+  if (state.shapes.prism) {
+    list.push({
+      id: 'prism',
+      name: 'Triangular Prism',
+      subtitle: 'Specular Wedge Deflector',
+      x: halfW * 0.37,
+      y: -halfH * 0.17,
+      z: L * 0.47,
+      r: Math.min(halfW, halfH) * 0.33,
+      absorption: 0.74,
+      reflectivity: 0.88,
+      color: '#34d399'
+    });
+  }
+  if (state.shapes.cylinder) {
+    list.push({
+      id: 'cylinder',
+      name: 'Resonant Cylinder',
+      subtitle: 'Helmholtz / Axial Scatter',
+      x: -halfW * 0.33,
+      y: -halfH * 0.20,
+      z: L * 0.67,
+      r: Math.min(halfW, halfH) * 0.24,
+      h: halfH * 0.78,
+      absorption: 0.64,
+      reflectivity: 0.79,
+      color: '#fb923c'
+    });
+  }
+  if (state.shapes.cube) {
+    list.push({
+      id: 'cube',
+      name: 'Cubic Baffle',
+      subtitle: 'Hard Acoustic Shadow Block',
+      x: halfW * 0.32,
+      y: halfH * 0.20,
+      z: L * 0.78,
+      r: Math.min(halfW, halfH) * 0.27,
+      absorption: 0.86,
+      reflectivity: 0.91,
+      color: '#a78bfa'
+    });
+  }
+  return list;
+}
+
+// Evaluate acoustic shadow occlusion, surface collision scatter, and outward normal vector
+function evaluateShapeFieldInteraction(x, y, z, shapes) {
+  let shadowFactor = 1.0;
+  let scatterBoost = 0.0;
+  let insideShape = false;
+  let zoneLabel = 'Free Chamber Corridor';
+  let normalX = 0, normalY = 0, normalZ = 0;
+
+  for (let i = 0; i < shapes.length; i++) {
+    const s = shapes[i];
+    const dx = x - s.x;
+    const dy = y - s.y;
+    const dz = z - s.z;
+    const radialDist = Math.hypot(dx, dy);
+    const dist3D = Math.hypot(dx, dy, dz) || 1e-4;
+
+    if (s.id === 'sphere' && dist3D < s.r * 0.92) {
+      insideShape = true;
+    } else if (s.id === 'cube' && Math.abs(dx) < s.r * 0.88 && Math.abs(dy) < s.r * 0.88 && Math.abs(dz) < s.r * 0.88) {
+      insideShape = true;
+    } else if (s.id === 'cylinder' && Math.hypot(dx, dz) < s.r * 0.9 && Math.abs(dy) < s.h * 0.5) {
+      insideShape = true;
+    } else if (s.id === 'prism' && Math.abs(dx) + Math.abs(dy) * 0.85 < s.r * 0.95 && Math.abs(dz) < s.r * 0.85) {
+      insideShape = true;
+    }
+
+    // Boundary-layer surface collision & specular deflection shell
+    const shellDist = Math.abs(dist3D - s.r);
+    if (shellDist < s.r * 0.65) {
+      const prox = 1 - shellDist / (s.r * 0.65);
+      const frontWeight = dz <= s.r * 0.45 ? 1.0 : 0.45;
+      const boost = prox * 0.82 * frontWeight;
+      if (boost > scatterBoost) {
+        scatterBoost = boost;
+        zoneLabel = `${s.name} Boundary Layer`;
+        normalX = dx / dist3D;
+        normalY = dy / dist3D;
+        normalZ = dz / dist3D;
+      }
+    }
+
+    // Acoustic diffraction wake / shadow cone behind shape (z > s.z)
+    if (dz > 0) {
+      const shadowRadius = s.r * (1.02 + dz * 0.013);
+      if (radialDist < shadowRadius) {
+        const umbra = 1 - radialDist / shadowRadius;
+        const wakeFade = Math.exp(-dz / (s.r * 5.8));
+        const atten = s.absorption * umbra * (0.45 + 0.55 * wakeFade);
+        shadowFactor *= Math.max(0.14, 1 - atten);
+        if (umbra > 0.35 && scatterBoost < 0.2) {
+          zoneLabel = `${s.name} Diffraction Wake`;
+        }
+      }
+    }
+  }
+
+  return { shadowFactor, scatterBoost, insideShape, zoneLabel, normalX, normalY, normalZ };
+}
+
+function evaluateForestFieldInteraction(x, y, z, trees) {
+  let shadowFactor = 1.0;
+  let scatterBoost = 0.0;
+  let insideTrunk = false;
+  let zoneLabel = 'Woodland Corridor';
+  let normalX = 0, normalY = 0, normalZ = 0;
+
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    const dx = x - t.x;
+    const dz = z - t.z;
+    const horizDist = Math.hypot(dx, dz) || 1e-4;
+    const trunkTopY = t.baseY + t.height * 0.42;
+    const crownCenterY = t.baseY + t.height * 0.66;
+    const crownHalfH = t.height * 0.36;
+
+    if (y >= t.baseY && y <= trunkTopY) {
+      if (horizDist < t.trunkR * 0.92) {
+        insideTrunk = true;
+      } else if (horizDist < t.trunkR * 2.3 && dz <= t.trunkR * 0.5) {
+        const prox = 1 - (horizDist - t.trunkR * 0.92) / (t.trunkR * 1.38);
+        if (prox * 0.78 > scatterBoost) {
+          scatterBoost = prox * 0.78;
+          zoneLabel = 'Tree Trunk Bark Scatter';
+          normalX = dx / horizDist;
+          normalZ = dz / horizDist;
+        }
+      }
+
+      if (dz > 0) {
+        const wakeR = t.trunkR * (1.15 + dz * 0.014);
+        if (Math.abs(dx) < wakeR) {
+          const umbra = 1 - Math.abs(dx) / wakeR;
+          const wakeFade = Math.exp(-dz / (t.trunkR * 14));
+          shadowFactor *= Math.max(0.18, 1 - 0.82 * umbra * (0.4 + 0.6 * wakeFade));
+          if (umbra > 0.4) zoneLabel = 'Trunk Acoustic Shadow';
+        }
+      }
+    }
+
+    const dyCrown = (y - crownCenterY) / crownHalfH;
+    const drCrown = horizDist / t.crownR;
+    const crownNormDist = Math.hypot(drCrown, dyCrown);
+    if (crownNormDist < 1.15) {
+      const leafDensity = Math.max(0, 1 - crownNormDist / 1.15) * state.canopyDensity;
+      if (leafDensity * 0.72 > scatterBoost) {
+        scatterBoost = leafDensity * 0.72;
+        zoneLabel = `${t.type === 'pine' ? 'Conifer' : 'Oak'} Canopy Foliage`;
+      }
+      shadowFactor *= Math.max(0.45, 1 - leafDensity * 0.32);
+    } else if (dz > 0 && Math.abs(dyCrown) < 1.05 && Math.abs(dx) < t.crownR * 1.15) {
+      const wakeFade = Math.exp(-dz / (t.crownR * 4.5));
+      shadowFactor *= Math.max(0.55, 1 - 0.28 * state.canopyDensity * wakeFade);
+    }
+  }
+
+  return { shadowFactor, scatterBoost, insideTrunk, zoneLabel, normalX, normalY, normalZ };
+}
+
+function hideOptNote() {
+  const note = document.getElementById('optResultNote');
+  if (note) note.classList.remove('visible');
+}
+
+function bindSlider(id, key, scale) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    state[key] = parseFloat(el.value) * scale;
+    state.zeroDotTriggeredThisCycle = false;
+    hideOptNote();
+    updateUI();
+  });
+}
+
+bindSlider('s-targetDist', 'targetDistFt', 1);
+bindSlider('s-wallRefl', 'wallRefl', 0.01);
+bindSlider('s-beamAngle', 'beamAngle', 1);
+bindSlider('s-freq', 'freqKhz', 1);
+bindSlider('s-humidity', 'humidity', 1);
+bindSlider('s-temp', 'tempC', 1);
+bindSlider('s-smoke', 'smoke', 1);
+bindSlider('s-vibAmp', 'vibAmp', 1);
+bindSlider('s-decayTau', 'decayTau', 1);
+bindSlider('s-wallSplatHold', 'wallSplatHold', 1);
+bindSlider('s-simSpeed', 'simSpeed', 1);
+bindSlider('s-splatScale', 'splatScale', 1);
+bindSlider('s-canopyDensity', 'canopyDensity', 0.01);
+
+document.getElementById('sel-colorMap').addEventListener('change', (e) => {
+  state.colorMap = e.target.value;
+  updateLegendForColorMap();
+});
+
+document.getElementById('chk-multiBounce').addEventListener('change', (e) => {
+  state.multiBounce = e.target.checked;
+});
+
+function updateLegendForColorMap() {
+  const title = document.getElementById('legendTitle');
+  const i1 = document.getElementById('leg-item-1');
+  const i2 = document.getElementById('leg-item-2');
+  const i3 = document.getElementById('leg-item-3');
+  const bar = document.getElementById('legendGradientBar');
+  const labels = document.getElementById('legendGradientLabels');
+
+  if (state.colorMap === 'pressure') {
+    title.textContent = 'Gaussian Splat: Instantaneous Pressure p(Pa)';
+    i1.innerHTML = '<span class="dot" style="background:#3b82f6; box-shadow:0 0 6px #3b82f6;"></span>Rarefaction Half-Cycle (-p Pa)';
+    i2.innerHTML = '<span class="dot" style="background:#94a3b8;"></span>Nodal Zero-Crossing (0 Pa)';
+    i3.innerHTML = '<span class="dot" style="background:#ef4444; box-shadow:0 0 8px #ef4444;"></span>Compression Peak (+p Pa)';
+    bar.style.background = 'linear-gradient(90deg, #1d4ed8 0%, #38bdf8 30%, rgba(148,163,184,0.25) 50%, #fb923c 72%, #ef4444 100%)';
+    labels.innerHTML = '<span>-Peak Pa</span><span>Rarefaction</span><span>0 Pa</span><span>Compression</span><span>+Peak Pa</span>';
+  } else if (state.colorMap === 'dissipation') {
+    title.textContent = 'Gaussian Splat: Energy Dissipation (ΔE/dt)';
+    i1.innerHTML = '<span class="dot" style="background:#312e81;"></span>Steady Equilibrium (ΔE ≈ 0)';
+    i2.innerHTML = '<span class="dot" style="background:#a855f7; box-shadow:0 0 6px #a855f7;"></span>Thermal Relaxation Loss (-ΔE)';
+    i3.innerHTML = '<span class="dot" style="background:#fde047; box-shadow:0 0 8px #fde047;"></span>Rapid Wavefront Absorption (+ΔE)';
+    bar.style.background = 'linear-gradient(90deg, #1e1b4b 0%, #6d28d9 38%, #db2777 68%, #f97316 86%, #fef08a 100%)';
+    labels.innerHTML = '<span>Equilibrium</span><span>Decay</span><span>Viscous Loss</span><span>Peak Influx</span>';
+  } else if (state.colorMap === 'temperature') {
+    title.textContent = 'Gaussian Splat: Micro-Temperature (T + ΔT)';
+    i1.innerHTML = '<span class="dot" style="background:#0284c7;"></span>Cooler Floor Stratification (-0.3°C)';
+    i2.innerHTML = '<span class="dot" style="background:#10b981;"></span>Ambient Mid-Chamber Air';
+    i3.innerHTML = '<span class="dot" style="background:#f43f5e; box-shadow:0 0 8px #f43f5e;"></span>Ceiling Stratification + Viscous ΔT (+mK)';
+    bar.style.background = 'linear-gradient(90deg, #0369a1 0%, #06b6d4 28%, #10b981 55%, #f59e0b 80%, #f43f5e 100%)';
+    labels.innerHTML = '<span>Floor Cool</span><span>Nominal T</span><span>Warm Ceiling</span><span>+ΔT Hotspot</span>';
+  } else if (state.colorMap === 'collision') {
+    title.textContent = 'Gaussian Splat: Collision & Scatter (Σ_coll)';
+    i1.innerHTML = '<span class="dot" style="background:#1e293b;"></span>Unperturbed Laminar Corridor';
+    i2.innerHTML = '<span class="dot" style="background:#2dd4bf; box-shadow:0 0 6px #2dd4bf;"></span>Diffraction Wake &amp; Wall Reflection';
+    i3.innerHTML = '<span class="dot" style="background:#ffffff; box-shadow:0 0 8px #f472b6;"></span>Direct Obstacle / Wedge Impact';
+    bar.style.background = 'linear-gradient(90deg, rgba(30,41,59,0.3) 0%, #0d9488 35%, #ec4899 72%, #ffffff 100%)';
+    labels.innerHTML = '<span>Laminar</span><span>Wake Eddy</span><span>Multi-Bounce</span><span>Surface Impact</span>';
+  } else {
+    title.textContent = state.gaussianSplat
+      ? '3D Anisotropic Gaussian Splatting (Composite)'
+      : 'Air Voxel Energy State (Drag to Orbit • Hover Probe)';
+    i1.innerHTML = '<span class="dot" style="background:#38bdf8; box-shadow:0 0 6px #38bdf8;"></span>Quiescent Air Voxel (Ambient Medium)';
+    i2.innerHTML = '<span class="dot" style="background:#34d399; box-shadow:0 0 6px #34d399;"></span>Diffraction &amp; Acoustic Scatter Halo';
+    i3.innerHTML = '<span class="dot" style="background:#ff7a12; box-shadow:0 0 8px #ff7a12;"></span>Active Damping / Obstacle Surface Collision';
+    bar.style.background = 'linear-gradient(90deg, rgba(99,102,241,0.2) 0%, #38bdf8 28%, #34d399 54%, #ff7a12 82%, #fff3e0 100%)';
+    labels.innerHTML = '<span>Wake Shadow</span><span>Baseline Air</span><span>Scatter</span><span>Peak Collision</span>';
+  }
+}
+
+function setSceneMode(mode) {
+  state.sceneMode = mode;
+  document.getElementById('mode-none').classList.toggle('active', mode === 'none');
+  document.getElementById('mode-soundroom').classList.toggle('active', mode === 'soundroom');
+  document.getElementById('mode-forest').classList.toggle('active', mode === 'forest');
+
+  document.getElementById('soundRoomShapesPanel').style.display = mode === 'soundroom' ? 'flex' : 'none';
+  document.getElementById('forestControlsPanel').style.display = mode === 'forest' ? 'flex' : 'none';
+
+  document.getElementById('btnSoundRoomPreset').classList.toggle('active', mode === 'soundroom');
+  document.getElementById('btnForestPreset').classList.toggle('active', mode === 'forest');
+
+  const count = mode === 'none' ? coneVoxels.length : roomVoxels.length;
+  document.getElementById('voxelCountTag').textContent = `${count.toLocaleString()} Voxels`;
+
+  if ((mode === 'soundroom' || mode === 'forest') && !state.gaussianSplat) {
+    state.gaussianSplat = true;
+    document.getElementById('chk-gaussianSplat').checked = true;
+  }
+  updateUI();
+}
+
+document.getElementById('chk-gaussianSplat').addEventListener('change', (e) => {
+  state.gaussianSplat = e.target.checked;
+  updateLegendForColorMap();
+  updateUI();
+});
+
+['sphere', 'prism', 'cylinder', 'cube'].forEach((shapeKey) => {
+  const chk = document.getElementById(`shp-${shapeKey}`);
+  const chip = document.getElementById(`chip-${shapeKey}`);
+  chk.addEventListener('change', () => {
+    state.shapes[shapeKey] = chk.checked;
+    chip.classList.toggle('active', chk.checked);
+  });
+});
+
+function toggleAutoHotspot() {
+  state.probeMode = 'auto';
+  document.getElementById('btnAutoHotspot').classList.add('active');
+  document.getElementById('btnUnlockProbe').classList.remove('active');
+}
+
+function unlockProbe() {
+  state.probeMode = 'hover';
+  document.getElementById('btnAutoHotspot').classList.remove('active');
+  document.getElementById('btnUnlockProbe').classList.add('active');
+}
+
+function applyPreset(name) {
+  ['btnSoundRoomPreset', 'btnForestPreset'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+
+  if (name === 'soundroom') {
+    setValues(45, 32, 36, 20, 50, 21, 0);
+    state.gaussianSplat = true;
+    state.splatScale = 1.25;
+    state.multiBounce = true;
+    document.getElementById('chk-gaussianSplat').checked = true;
+    document.getElementById('chk-multiBounce').checked = true;
+    document.getElementById('s-splatScale').value = 1.25;
+    state.yaw = 0.48;
+    state.pitch = 0.25;
+    state.zoom = 1.06;
+    setSceneMode('soundroom');
+  } else if (name === 'forest') {
+    setValues(135, 38, 32, 18, 68, 22, 15);
+    state.gaussianSplat = true;
+    state.splatScale = 1.3;
+    state.canopyDensity = 0.75;
+    document.getElementById('chk-gaussianSplat').checked = true;
+    document.getElementById('s-splatScale').value = 1.3;
+    document.getElementById('s-canopyDensity').value = 75;
+    state.yaw = 0.44;
+    state.pitch = 0.23;
+    state.zoom = 1.02;
+    setSceneMode('forest');
+  } else if (name === 'lab') {
+    setValues(100, 85, 14, 22, 45, 20, 0);
+    state.gaussianSplat = false;
+    document.getElementById('chk-gaussianSplat').checked = false;
+    setSceneMode('none');
+  } else if (name === 'humid') {
+    setValues(85, 80, 16, 25, 88, 30, 10);
+    state.gaussianSplat = false;
+    document.getElementById('chk-gaussianSplat').checked = false;
+    setSceneMode('none');
+  } else if (name === 'smoke') {
+    setValues(70, 65, 18, 28, 35, 65, 65);
+    state.gaussianSplat = false;
+    document.getElementById('chk-gaussianSplat').checked = false;
+    setSceneMode('none');
+  } else if (name === 'zero') {
+    setValues(100, 50, 20, 44, 15, 55, 95);
+    state.gaussianSplat = false;
+    document.getElementById('chk-gaussianSplat').checked = false;
+    setSceneMode('none');
+  }
+  state.zeroDotTriggeredThisCycle = false;
+  hideOptNote();
+  updateLegendForColorMap();
+  updateUI();
+}
+
+function setValues(dist, refl, angle, freq, hum, temp, smoke) {
+  document.getElementById('s-targetDist').value = dist;
+  document.getElementById('s-wallRefl').value = refl;
+  document.getElementById('s-beamAngle').value = angle;
+  document.getElementById('s-freq').value = freq;
+  document.getElementById('s-humidity').value = hum;
+  document.getElementById('s-temp').value = temp;
+  document.getElementById('s-smoke').value = smoke;
+
+  state.targetDistFt = dist;
+  state.wallRefl = refl / 100;
+  state.beamAngle = angle;
+  state.freqKhz = freq;
+  state.humidity = hum;
+  state.tempC = temp;
+  state.smoke = smoke;
+}
+
+// ISO 9613-1 pure-tone atmospheric sound absorption in dB/m at 1 atm (101.325 kPa)
+function computeIso9613AlphaAir(freqHz, tempC, relHumPct) {
+  const T0 = 293.15;
+  const T01 = 273.16;
+  const T = 273.15 + tempC;
+  const paOverPr = 1.0;
+
+  const C = -6.8346 * Math.pow(T01 / T, 1.261) + 4.6151;
+  const psatOverPr = Math.pow(10, C);
+  const h = relHumPct * psatOverPr / paOverPr;
+
+  const frO = paOverPr * (24 + 4.04e4 * h * ((0.02 + h) / (0.391 + h)));
+  const frN = paOverPr * Math.pow(T / T0, -0.5) * (9 + 280 * h * Math.exp(-4.170 * (Math.pow(T / T0, -1 / 3) - 1)));
+
+  const f2 = freqHz * freqHz;
+  const termClassical = 1.84e-11 * (1 / paOverPr) * Math.pow(T / T0, 0.5);
+  const termO2 = (0.01275 * Math.exp(-2239.1 / T)) / (frO + f2 / frO);
+  const termN2 = (0.1068 * Math.exp(-3352.0 / T)) / (frN + f2 / frN);
+
+  return 8.686 * f2 * (termClassical + Math.pow(T / T0, -2.5) * (termO2 + termN2));
+}
+
+function evaluateRoundTripReturn(distFt, freqKhz, beamAngle, wallRefl, tempC, humidity, smoke) {
+  const alphaAir = computeIso9613AlphaAir(freqKhz * 1000, tempC, humidity);
+  const alphaSmoke = (smoke / 100) * (0.045 * freqKhz);
+  const alphaDbPerM = alphaAir + alphaSmoke;
+  const spreadCoeff = 0.0045 * (beamAngle / 14);
+  const roundTripFt = distFt * 2;
+  const roundTripM = roundTripFt * 0.3048;
+  const dbLoss = alphaDbPerM * roundTripM;
+  const e = (Math.pow(10, -dbLoss / 10) / (1 + spreadCoeff * roundTripFt)) * wallRefl;
+  return { e, alphaDbPerM };
+}
+
+function optimizeMaxDistance() {
+  const optFreqKhz = 12;
+  const optBeamAngle = 6;
+
+  state.freqKhz = optFreqKhz;
+  state.beamAngle = optBeamAngle;
+  document.getElementById('s-freq').value = optFreqKhz;
+  document.getElementById('s-beamAngle').value = optBeamAngle;
+
+  const targetThreshold = NOISE_FLOOR_ENERGY * 1.05;
+  let lo = 10;
+  let hi = MAX_RANGE_LIMIT_FT;
+  let bestDist = 10;
+
+  const minCheck = evaluateRoundTripReturn(lo, optFreqKhz, optBeamAngle, state.wallRefl, state.tempC, state.humidity, state.smoke);
+  if (minCheck.e > targetThreshold) {
+    for (let iter = 0; iter < 30; iter++) {
+      const mid = (lo + hi) * 0.5;
+      const res = evaluateRoundTripReturn(mid, optFreqKhz, optBeamAngle, state.wallRefl, state.tempC, state.humidity, state.smoke);
+      if (res.e >= targetThreshold) {
+        bestDist = mid;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+  }
+
+  const solvedDistFt = Math.max(10, Math.min(MAX_RANGE_LIMIT_FT, Math.floor(bestDist)));
+  state.targetDistFt = solvedDistFt;
+  document.getElementById('s-targetDist').value = solvedDistFt;
+  state.zeroDotTriggeredThisCycle = false;
+
+  updateUI();
+
+  const finalCheck = evaluateRoundTripReturn(solvedDistFt, optFreqKhz, optBeamAngle, state.wallRefl, state.tempC, state.humidity, state.smoke);
+  const retDb = finalCheck.e > NOISE_FLOOR_ENERGY ? (10 * Math.log10(finalCheck.e)).toFixed(1) : '<-55.0';
+  const noteEl = document.getElementById('optResultNote');
+  const cappedMsg = solvedDistFt === MAX_RANGE_LIMIT_FT ? ' (Sim Ceiling)' : '';
+  noteEl.textContent = `Max 1-Way Range: ${solvedDistFt} ft${cappedMsg} (${solvedDistFt * 2} ft round-trip @ ${retDb} dB) using 12 kHz & 6° beam (${finalCheck.alphaDbPerM.toFixed(2)} dB/m).`;
+  noteEl.classList.add('visible');
+}
+
+function computePhysics() {
+  const c = 331.3 * Math.sqrt(1 + state.tempC / 273.15);
+  const rho = 1.292 * (273.15 / (273.15 + state.tempC)); // Air density kg/m³
+  const impedanceZ = rho * c; // Specific acoustic impedance Rayls
+  const targetM = state.targetDistFt * 0.3048;
+  const roundTripFt = state.targetDistFt * 2;
+  const roundTripM = targetM * 2;
+  const tofMs = (roundTripM / c) * 1000;
+
+  const freqHz = state.freqKhz * 1000;
+  const alphaAir = computeIso9613AlphaAir(freqHz, state.tempC, state.humidity);
+  const alphaSmoke = (state.smoke / 100) * (0.045 * state.freqKhz);
+  const alphaDbPerM = alphaAir + alphaSmoke;
+
+  const spreadCoeff = 0.0045 * (state.beamAngle / 14);
+  const energyAtPathFt = (sFt) => {
+    const sM = sFt * 0.3048;
+    const dbLoss = alphaDbPerM * sM;
+    let e = Math.pow(10, -dbLoss / 10) / (1 + spreadCoeff * sFt);
+    if (sFt > state.targetDistFt) {
+      e *= state.wallRefl;
+    }
+    if (e <= NOISE_FLOOR_ENERGY) return 0;
+    return Math.min(1, e);
+  };
+
+  const retEnergy = energyAtPathFt(roundTripFt);
+  const retDb = retEnergy > 0 ? (10 * Math.log10(retEnergy)).toFixed(1) : '-∞';
+
+  return { c, rho, impedanceZ, targetM, roundTripFt, roundTripM, tofMs, alphaAir, alphaDbPerM, energyAtPathFt, retEnergy, retDb };
+}
+
+function formatEnergyPct(e) {
+  const pct = e * 100;
+  if (pct >= 10) return `${pct.toFixed(1)}%`;
+  if (pct >= 1) return `${pct.toFixed(2)}%`;
+  return `${pct.toFixed(3)}%`;
+}
+
+function updateUI() {
+  const phys = computePhysics();
+  document.getElementById('v-targetDist').textContent = `${state.targetDistFt} ft (${phys.targetM.toFixed(1)} m)`;
+  document.getElementById('v-wallRefl').textContent = `${Math.round(state.wallRefl * 100)}%`;
+  document.getElementById('v-beamAngle').textContent = `${state.beamAngle}°`;
+  document.getElementById('v-freq').textContent = `${state.freqKhz} kHz`;
+  document.getElementById('v-humidity').textContent = `${state.humidity}%`;
+  document.getElementById('v-temp').textContent = `${state.tempC}°C (${phys.c.toFixed(1)} m/s)`;
+  document.getElementById('v-smoke').textContent = `${state.smoke}%`;
+  document.getElementById('v-vibAmp').textContent = `${state.vibAmp.toFixed(1)}x`;
+  document.getElementById('v-decayTau').textContent = `${state.decayTau.toFixed(2)} s`;
+  document.getElementById('v-wallSplatHold').textContent = `${state.wallSplatHold.toFixed(2)} s`;
+  document.getElementById('v-simSpeed').textContent = `${state.simSpeed.toFixed(1)}x`;
+  document.getElementById('v-splatScale').textContent = `${state.splatScale.toFixed(2)}x`;
+  document.getElementById('v-canopyDensity').textContent = `${Math.round(state.canopyDensity * 100)}%`;
+
+  document.getElementById('m-roundtrip').textContent = `${phys.roundTripFt.toFixed(0)} ft (${phys.roundTripM.toFixed(1)} m)`;
+  document.getElementById('m-tof').textContent = `${phys.tofMs.toFixed(1)} ms`;
+  document.getElementById('m-atten').textContent = `${phys.alphaDbPerM.toFixed(2)} dB/m`;
+
+  const retEl = document.getElementById('m-return');
+  if (phys.retEnergy <= 0) {
+    retEl.textContent = `0.0% (Extinct)`;
+    retEl.className = 'metric-val red';
+  } else {
+    retEl.textContent = `${formatEnergyPct(phys.retEnergy)} (${phys.retDb} dB)`;
+    retEl.className = 'metric-val green';
+  }
+
+  document.getElementById('chartTitle').textContent =
+    state.sceneMode === 'soundroom'
+      ? `Sound Room Axial Profile (0 → ${phys.roundTripFt.toFixed(0)} ft) — Energy Decay & Collision/Scatter Intensity`
+      : `Round-Trip Acoustic Energy Decay (0 → ${phys.roundTripFt.toFixed(0)} ft) — Outbound + Wall Bounce + Return`;
+}
+
+// Mouse orbit, zoom, hover inspection, and click-to-lock voxel probe
+let isDragging = false;
+let dragMoved = false;
+let lastX = 0, lastY = 0;
+
+simCanvas.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  dragMoved = false;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (isDragging && !dragMoved && e.target === simCanvas) {
+    // Click on canvas locks the hovered voxel probe
+    state.probeMode = 'locked';
+    document.getElementById('btnAutoHotspot').classList.remove('active');
+    document.getElementById('btnUnlockProbe').classList.remove('active');
+  }
+  isDragging = false;
+});
+
+simCanvas.addEventListener('mousemove', (e) => {
+  const rect = simCanvas.getBoundingClientRect();
+  state.mouseX = e.clientX - rect.left;
+  state.mouseY = e.clientY - rect.top;
+  state.mouseInside = true;
+
+  if (!isDragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  if (Math.hypot(dx, dy) > 3) dragMoved = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  state.yaw += dx * 0.006;
+  state.pitch = Math.max(-0.85, Math.min(0.85, state.pitch + dy * 0.006));
+});
+
+simCanvas.addEventListener('mouseleave', () => {
+  state.mouseInside = false;
+});
+
+simCanvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  state.zoom = Math.max(0.45, Math.min(2.4, state.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+}, { passive: false });
+
+function resizeCanvases() {
+  const dpr = window.devicePixelRatio || 1;
+  const cRect = simCanvas.parentElement.getBoundingClientRect();
+  simCanvas.width = cRect.width * dpr;
+  simCanvas.height = cRect.height * dpr;
+  simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const chRect = chartCanvas.getBoundingClientRect();
+  chartCanvas.width = chRect.width * dpr;
+  chartCanvas.height = chRect.height * dpr;
+  chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeCanvases);
+
+function project3D(x, y, z, w, h) {
+  const isVolumetricEnv = state.sceneMode === 'soundroom' || state.sceneMode === 'forest';
+  const centerZ = isVolumetricEnv ? state.targetDistFt * 0.5 : Math.max(50, state.targetDistFt * 0.5);
+  const cz = z - centerZ;
+  const cosY = Math.cos(state.yaw), sinY = Math.sin(state.yaw);
+  const cosP = Math.cos(state.pitch), sinP = Math.sin(state.pitch);
+
+  const rx = x * cosY - cz * sinY;
+  const rz1 = x * sinY + cz * cosY;
+
+  const ry = y * cosP - rz1 * sinP;
+  const rz = y * sinP + rz1 * cosP;
+
+  const refDist = state.sceneMode === 'soundroom'
+    ? Math.max(46, state.targetDistFt * 0.95)
+    : Math.max(100, state.targetDistFt * 0.85);
+  const autoScale = 100 / refDist;
+  const fov = 560 * state.zoom * autoScale;
+  const dist = (state.sceneMode === 'soundroom' ? 118 : 165) + rz;
+  const scale = fov / Math.max(22, dist);
+  return {
+    sx: w * 0.5 + rx * scale,
+    sy: h * 0.51 - ry * scale,
+    scale,
+    depth: rz
+  };
+}
+
+function drawPoly3D(pts, fillStyle, strokeStyle, lineWidth = 1.2) {
+  if (!pts || pts.length < 3) return;
+  simCtx.beginPath();
+  simCtx.moveTo(pts[0].sx, pts[0].sy);
+  for (let i = 1; i < pts.length; i++) {
+    simCtx.lineTo(pts[i].sx, pts[i].sy);
+  }
+  simCtx.closePath();
+  if (fillStyle) {
+    simCtx.fillStyle = fillStyle;
+    simCtx.fill();
+  }
+  if (strokeStyle) {
+    simCtx.strokeStyle = strokeStyle;
+    simCtx.lineWidth = lineWidth;
+    simCtx.stroke();
+  }
+}
+
+// Compute RGB color & alpha for a voxel based on the active scientific colormap
+function computeVoxelColorAndAlpha(v, distNorm, spatialTransmittance) {
+  const e = v.energy;
+  const shadow = v.shadowFactor;
+  const coll = v.collisionIndex;
+  let rCol = 56, gCol = 189, bCol = 248, coreAlpha = 0.08;
+
+  if (state.colorMap === 'pressure') {
+    // Signed acoustic pressure diverging colormap (Blue rarefaction <-> Slate zero <-> Red compression)
+    const pNorm = Math.max(-1, Math.min(1, v.pressurePa / 3.5));
+    const mag = Math.abs(pNorm);
+    if (pNorm >= 0) {
+      rCol = Math.round(90 + 165 * mag);
+      gCol = Math.round(125 - 60 * mag);
+      bCol = Math.round(165 - 125 * mag);
+    } else {
+      rCol = Math.round(90 - 65 * mag);
+      gCol = Math.round(135 + 35 * mag);
+      bCol = Math.round(175 + 80 * mag);
+    }
+    coreAlpha = (0.04 + mag * 0.38) * shadow;
+  } else if (state.colorMap === 'dissipation') {
+    // Rate of energy change / viscous & boundary damping (Indigo -> Violet -> Magenta -> Bright Yellow)
+    const rateNorm = Math.min(1, Math.abs(v.dEdt) * 1.4 + v.scatterBoost * e * 0.8);
+    if (rateNorm < 0.45) {
+      const t = rateNorm / 0.45;
+      rCol = Math.round(49 + (168 - 49) * t);
+      gCol = Math.round(46 + (85 - 46) * t);
+      bCol = Math.round(129 + (247 - 129) * t);
+    } else {
+      const t = (rateNorm - 0.45) / 0.55;
+      rCol = Math.round(168 + (254 - 168) * t);
+      gCol = Math.round(85 + (240 - 85) * t);
+      bCol = Math.round(247 + (138 - 247) * t);
+    }
+    coreAlpha = (0.04 + rateNorm * 0.36) * shadow;
+  } else if (state.colorMap === 'temperature') {
+    // Local micro-temperature stratification + viscous acoustic heating (+mK)
+    const tNorm = Math.max(0, Math.min(1, (v.tempC - (state.tempC - 0.35)) / 0.85));
+    if (tNorm < 0.5) {
+      const t = tNorm * 2;
+      rCol = Math.round(2 + (16 - 2) * t);
+      gCol = Math.round(132 + (185 - 132) * t);
+      bCol = Math.round(199 + (129 - 199) * t);
+    } else {
+      const t = (tNorm - 0.5) * 2;
+      rCol = Math.round(16 + (244 - 16) * t);
+      gCol = Math.round(185 + (63 - 185) * t);
+      bCol = Math.round(129 + (94 - 129) * t);
+    }
+    coreAlpha = 0.07 + tNorm * 0.24 + e * 0.14;
+  } else if (state.colorMap === 'collision') {
+    // Obstacle collision, wake turbulence, and multi-bounce intensity
+    const cNorm = Math.min(1, coll * 1.35);
+    if (cNorm < 0.45) {
+      const t = cNorm / 0.45;
+      rCol = Math.round(30 + (45 - 30) * t);
+      gCol = Math.round(41 + (212 - 41) * t);
+      bCol = Math.round(59 + (191 - 59) * t);
+    } else {
+      const t = (cNorm - 0.45) / 0.55;
+      rCol = Math.round(45 + (255 - 45) * t);
+      gCol = Math.round(212 + (245 - 212) * t);
+      bCol = Math.round(191 + (250 - 191) * t);
+    }
+    coreAlpha = 0.03 + cNorm * 0.42;
+  } else {
+    // Composite Energy, Scatter & Collision
+    if (e > 0.10 || coll > 0.25) {
+      const t = Math.min(1, Math.max((e - 0.10) / 0.90, coll * 0.85));
+      if (t < 0.55) {
+        const k = t / 0.55;
+        rCol = Math.round(52 + (255 - 52) * k);
+        gCol = Math.round(211 + (135 - 211) * k);
+        bCol = Math.round(153 + (32 - 153) * k);
+      } else {
+        const k = (t - 0.55) / 0.45;
+        rCol = 255;
+        gCol = Math.round(135 + (235 - 135) * k);
+        bCol = Math.round(32 + (205 - 32) * k);
+      }
+      coreAlpha = (0.12 + t * 0.34) * (0.4 + 0.6 * shadow);
+    } else {
+      const fade = spatialTransmittance * shadow * (1 - distNorm * 0.42);
+      rCol = Math.round(56 + 43 * (1 - fade));
+      gCol = Math.round(189 * fade + 102 * (1 - fade));
+      bCol = Math.round(248 * fade + 241 * (1 - fade));
+      coreAlpha = Math.max(0.022, 0.105 * fade);
+    }
+  }
+
+  v.splatRGB = [rCol, gCol, bCol];
+  return { rCol, gCol, bCol, coreAlpha };
+}
+
+// Render detailed Sound Room Architecture: Floor Isolation Pad, Perforated Helmholtz Panels, Ceiling Clouds, Bass Traps & Anechoic Wedges
+function renderSoundRoomEnclosure(w, h, wavePosFt, currentPulseEnergy) {
+  const { L, halfW, halfH } = getRoomDimensions();
+
+  const c000 = project3D(-halfW, -halfH, 0, w, h);
+  const c100 = project3D(halfW, -halfH, 0, w, h);
+  const c110 = project3D(halfW, halfH, 0, w, h);
+  const c010 = project3D(-halfW, halfH, 0, w, h);
+
+  const c001 = project3D(-halfW, -halfH, L, w, h);
+  const c101 = project3D(halfW, -halfH, L, w, h);
+  const c111 = project3D(halfW, halfH, L, w, h);
+  const c011 = project3D(-halfW, halfH, L, w, h);
+
+  // Chamber outer shell
+  drawPoly3D([c000, c100, c101, c001], 'rgba(13, 20, 36, 0.52)', 'rgba(99, 102, 241, 0.32)', 1.2);
+  drawPoly3D([c010, c110, c111, c011], 'rgba(15, 23, 42, 0.18)', 'rgba(99, 102, 241, 0.24)', 1.0);
+  drawPoly3D([c000, c010, c011, c001], 'rgba(30, 41, 59, 0.15)', 'rgba(99, 102, 241, 0.24)', 1.0);
+  drawPoly3D([c100, c110, c111, c101], 'rgba(30, 41, 59, 0.15)', 'rgba(99, 102, 241, 0.24)', 1.0);
+
+  // Floating Neoprene Floor Isolation Pad (inner floor deck)
+  const padW = halfW * 0.84;
+  const p00 = project3D(-padW, -halfH + 0.15, L * 0.06, w, h);
+  const p10 = project3D(padW, -halfH + 0.15, L * 0.06, w, h);
+  const p11 = project3D(padW, -halfH + 0.15, L * 0.92, w, h);
+  const p01 = project3D(-padW, -halfH + 0.15, L * 0.92, w, h);
+  drawPoly3D([p00, p10, p11, p01], 'rgba(30, 41, 59, 0.35)', 'rgba(56, 189, 248, 0.26)', 1.1);
+
+  // Floor acoustic tile grid
+  simCtx.strokeStyle = 'rgba(129, 140, 248, 0.14)';
+  simCtx.lineWidth = 1;
+  for (let i = 1; i < 10; i++) {
+    const z = (i / 10) * L;
+    const a = project3D(-halfW, -halfH, z, w, h);
+    const b = project3D(halfW, -halfH, z, w, h);
+    simCtx.beginPath();
+    simCtx.moveTo(a.sx, a.sy);
+    simCtx.lineTo(b.sx, b.sy);
+    simCtx.stroke();
+  }
+  for (let i = 1; i < 8; i++) {
+    const x = -halfW + (i / 8) * (halfW * 2);
+    const a = project3D(x, -halfH, 0, w, h);
+    const b = project3D(x, -halfH, L, w, h);
+    simCtx.beginPath();
+    simCtx.moveTo(a.sx, a.sy);
+    simCtx.lineTo(b.sx, b.sy);
+    simCtx.stroke();
+  }
+
+  // Corner Bass Traps (4 vertical triangular corner columns)
+  const trapW = Math.min(2.6, halfW * 0.14);
+  const corners = [
+    [-halfW, -halfH, 1, 1],
+    [halfW, -halfH, -1, 1],
+    [halfW, halfH, -1, -1],
+    [-halfW, halfH, 1, -1]
+  ];
+  corners.forEach(([cx, cy, sx, sy]) => {
+    const t0 = project3D(cx + sx * trapW, cy, 0, w, h);
+    const t1 = project3D(cx, cy + sy * trapW, 0, w, h);
+    const t2 = project3D(cx, cy + sy * trapW, L, w, h);
+    const t3 = project3D(cx + sx * trapW, cy, L, w, h);
+    drawPoly3D([t0, t1, t2, t3], 'rgba(79, 70, 229, 0.14)', 'rgba(129, 140, 248, 0.32)', 0.9);
+  });
+
+  // Side Wall Perforated Helmholtz Resonator Panels
+  const panelZs = [0.22, 0.48, 0.74];
+  panelZs.forEach((zf) => {
+    const zc = zf * L;
+    const pz0 = zc - L * 0.08;
+    const pz1 = zc + L * 0.08;
+    const py0 = -halfH * 0.45;
+    const py1 = halfH * 0.45;
+    const waveProx = currentPulseEnergy > 0 ? Math.max(0, 1 - Math.abs(zc - wavePosFt) / 6) : 0;
+    const pFill = waveProx > 0.1 ? `rgba(251, 146, 60, ${0.12 + waveProx * 0.18})` : 'rgba(56, 189, 248, 0.07)';
+    const pStroke = waveProx > 0.1 ? 'rgba(251, 146, 60, 0.55)' : 'rgba(56, 189, 248, 0.28)';
+
+    // Left wall panel
+    drawPoly3D([
+      project3D(-halfW + 0.1, py0, pz0, w, h),
+      project3D(-halfW + 0.1, py1, pz0, w, h),
+      project3D(-halfW + 0.1, py1, pz1, w, h),
+      project3D(-halfW + 0.1, py0, pz1, w, h)
+    ], pFill, pStroke, 1.0);
+
+    // Right wall panel
+    drawPoly3D([
+      project3D(halfW - 0.1, py0, pz0, w, h),
+      project3D(halfW - 0.1, py1, pz0, w, h),
+      project3D(halfW - 0.1, py1, pz1, w, h),
+      project3D(halfW - 0.1, py0, pz1, w, h)
+    ], pFill, pStroke, 1.0);
+  });
+
+  // Suspended Ceiling Acoustic Baffle Clouds
+  [0.30, 0.62].forEach((zf) => {
+    const zc = zf * L;
+    const cw = halfW * 0.55;
+    const cz0 = zc - L * 0.07;
+    const cz1 = zc + L * 0.07;
+    const cy = halfH - 0.9;
+    drawPoly3D([
+      project3D(-cw, cy, cz0, w, h),
+      project3D(cw, cy, cz0, w, h),
+      project3D(cw, cy, cz1, w, h),
+      project3D(-cw, cy, cz1, w, h)
+    ], 'rgba(52, 211, 153, 0.08)', 'rgba(52, 211, 153, 0.28)', 1.0);
+  });
+
+  // Back-Wall Anechoic Foam Absorber Wedges with per-wedge energy absorption flash
+  const wedgeCols = 6;
+  const wedgeRows = 4;
+  const cellW = (halfW * 2) / wedgeCols;
+  const cellH = (halfH * 2) / wedgeRows;
+  const tipDepth = Math.min(2.8, L * 0.06);
+  for (let r = 0; r < wedgeRows; r++) {
+    for (let c = 0; c < wedgeCols; c++) {
+      const cx = -halfW + (c + 0.5) * cellW;
+      const cy = -halfH + (r + 0.5) * cellH;
+      const radialDist = Math.hypot(cx, cy);
+      const centerWeight = Math.max(0.2, 1 - radialDist / (Math.hypot(halfW, halfH) * 1.1));
+      const flash = state.wallFlash * centerWeight;
+
+      const tip = project3D(cx, cy, L - tipDepth, w, h);
+      const b0 = project3D(cx - cellW * 0.46, cy - cellH * 0.46, L, w, h);
+      const b1 = project3D(cx + cellW * 0.46, cy - cellH * 0.46, L, w, h);
+      const b2 = project3D(cx + cellW * 0.46, cy + cellH * 0.46, L, w, h);
+      const b3 = project3D(cx - cellW * 0.46, cy + cellH * 0.46, L, w, h);
+
+      const fill1 = flash > 0.05
+        ? `rgba(255, 138, 43, ${0.08 + flash * 0.34})`
+        : 'rgba(52, 211, 153, 0.08)';
+      const stroke1 = flash > 0.05
+        ? `rgba(255, 175, 95, ${0.3 + flash * 0.6})`
+        : 'rgba(52, 211, 153, 0.25)';
+
+      drawPoly3D([b0, b1, tip], fill1, stroke1, 0.85);
+      drawPoly3D([b2, b3, tip], 'rgba(16, 185, 129, 0.06)', 'rgba(52, 211, 153, 0.20)', 0.8);
+    }
+  }
+
+  // Chamber corner frame highlight
+  simCtx.strokeStyle = 'rgba(129, 140, 248, 0.52)';
+  simCtx.lineWidth = 1.6;
+  [[c000, c001], [c100, c101], [c110, c111], [c010, c011]].forEach(([a, b]) => {
+    simCtx.beginPath();
+    simCtx.moveTo(a.sx, a.sy);
+    simCtx.lineTo(b.sx, b.sy);
+    simCtx.stroke();
+  });
+
+  const roomTag = project3D(0, halfH + 3.0, L * 0.5, w, h);
+  simCtx.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
+  simCtx.fillStyle = '#a5b4fc';
+  simCtx.textAlign = 'center';
+  simCtx.fillText(`Semi-Anechoic Sound Room (${(halfW*2).toFixed(0)}×${(halfH*2).toFixed(0)}×${L.toFixed(0)} ft • 3,080 Gaussian Voxels)`, roomTag.sx, roomTag.sy);
+}
+
+// Render 3D Scientific Geometric Shapes + Fresnel Diffraction Rings inside the Sound Room
+function renderScientificShapes(w, h, shapes, wavePosFt, currentPulseEnergy) {
+  const sorted = shapes.map(s => ({
+    shape: s,
+    proj: project3D(s.x, s.y, s.z, w, h)
+  })).sort((a, b) => b.proj.depth - a.proj.depth);
+
+  for (let i = 0; i < sorted.length; i++) {
+    const { shape: s, proj: p } = sorted[i];
+    const waveHit = currentPulseEnergy > 0 && Math.abs(s.z - wavePosFt) < 6.8
+      ? (1 - Math.abs(s.z - wavePosFt) / 6.8) * Math.min(1, Math.pow(currentPulseEnergy, 0.35))
+      : 0;
+
+    // Fresnel diffraction ripple ring around obstacle when wavefront strikes it
+    if (waveHit > 0.08) {
+      const rippleR = s.r * (1.25 + (1 - waveHit) * 0.85);
+      simCtx.beginPath();
+      const segs = 28;
+      for (let k = 0; k <= segs; k++) {
+        const a = (k / segs) * Math.PI * 2;
+        const rp = project3D(s.x + Math.cos(a) * rippleR, s.y + Math.sin(a) * rippleR, s.z, w, h);
+        if (k === 0) simCtx.moveTo(rp.sx, rp.sy);
+        else simCtx.lineTo(rp.sx, rp.sy);
+      }
+      simCtx.strokeStyle = `rgba(255, 165, 75, ${waveHit * 0.65})`;
+      simCtx.lineWidth = 1.6;
+      simCtx.stroke();
+    }
+
+    if (s.id === 'sphere') {
+      const edgeP = project3D(s.x + s.r, s.y, s.z, w, h);
+      const screenR = Math.max(8, Math.hypot(edgeP.sx - p.sx, edgeP.sy - p.sy));
+
+      const grad = simCtx.createRadialGradient(
+        p.sx - screenR * 0.32, p.sy - screenR * 0.32, screenR * 0.1,
+        p.sx, p.sy, screenR
+      );
+      grad.addColorStop(0, waveHit > 0.1 ? 'rgba(255, 220, 175, 0.88)' : 'rgba(186, 230, 253, 0.75)');
+      grad.addColorStop(0.55, waveHit > 0.1 ? 'rgba(255, 122, 18, 0.48)' : 'rgba(56, 189, 248, 0.36)');
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0.82)');
+
+      simCtx.beginPath();
+      simCtx.arc(p.sx, p.sy, screenR, 0, Math.PI * 2);
+      simCtx.fillStyle = grad;
+      simCtx.fill();
+      simCtx.strokeStyle = waveHit > 0.1 ? '#ff9a3c' : '#38bdf8';
+      simCtx.lineWidth = 1.6;
+      simCtx.stroke();
+
+      simCtx.strokeStyle = 'rgba(186, 230, 253, 0.36)';
+      simCtx.lineWidth = 1;
+      for (let ring = 0; ring < 2; ring++) {
+        simCtx.beginPath();
+        const steps = 24;
+        for (let k = 0; k <= steps; k++) {
+          const a = (k / steps) * Math.PI * 2;
+          const pt = ring === 0
+            ? project3D(s.x + Math.cos(a) * s.r, s.y, s.z + Math.sin(a) * s.r, w, h)
+            : project3D(s.x, s.y + Math.cos(a) * s.r, s.z + Math.sin(a) * s.r, w, h);
+          if (k === 0) simCtx.moveTo(pt.sx, pt.sy);
+          else simCtx.lineTo(pt.sx, pt.sy);
+        }
+        simCtx.stroke();
+      }
+    } else if (s.id === 'prism') {
+      const r = s.r;
+      const f0 = project3D(s.x, s.y + r * 0.95, s.z - r * 0.7, w, h);
+      const f1 = project3D(s.x - r * 0.9, s.y - r * 0.75, s.z - r * 0.7, w, h);
+      const f2 = project3D(s.x + r * 0.9, s.y - r * 0.75, s.z - r * 0.7, w, h);
+      const b0 = project3D(s.x, s.y + r * 0.95, s.z + r * 0.7, w, h);
+      const b1 = project3D(s.x - r * 0.9, s.y - r * 0.75, s.z + r * 0.7, w, h);
+      const b2 = project3D(s.x + r * 0.9, s.y - r * 0.75, s.z + r * 0.7, w, h);
+
+      const fill = waveHit > 0.1 ? 'rgba(255, 138, 43, 0.34)' : 'rgba(52, 211, 153, 0.24)';
+      const stroke = waveHit > 0.1 ? '#ff9a3c' : '#34d399';
+      drawPoly3D([b0, b1, b2], fill, stroke, 1.3);
+      drawPoly3D([f0, f1, b1, b0], fill, stroke, 1.3);
+      drawPoly3D([f0, f2, b2, b0], fill, stroke, 1.3);
+      drawPoly3D([f0, f1, f2], 'rgba(52, 211, 153, 0.34)', stroke, 1.5);
+    } else if (s.id === 'cylinder') {
+      const segs = 18;
+      const topRing = [];
+      const botRing = [];
+      for (let k = 0; k <= segs; k++) {
+        const a = (k / segs) * Math.PI * 2;
+        topRing.push(project3D(s.x + Math.cos(a) * s.r, s.y + s.h * 0.5, s.z + Math.sin(a) * s.r, w, h));
+        botRing.push(project3D(s.x + Math.cos(a) * s.r, s.y - s.h * 0.5, s.z + Math.sin(a) * s.r, w, h));
+      }
+      const fill = waveHit > 0.1 ? 'rgba(255, 122, 18, 0.34)' : 'rgba(251, 146, 60, 0.24)';
+      const stroke = waveHit > 0.1 ? '#ffedd5' : '#fb923c';
+      for (let k = 0; k < segs; k += 2) {
+        drawPoly3D([topRing[k], topRing[k + 1], botRing[k + 1], botRing[k]], fill, 'rgba(251, 146, 60, 0.26)', 0.9);
+      }
+      drawPoly3D(topRing, 'rgba(251, 146, 60, 0.36)', stroke, 1.4);
+      drawPoly3D(botRing, 'rgba(251, 146, 60, 0.22)', stroke, 1.2);
+    } else if (s.id === 'cube') {
+      const r = s.r * 0.85;
+      const v000 = project3D(s.x - r, s.y - r, s.z - r, w, h);
+      const v100 = project3D(s.x + r, s.y - r, s.z - r, w, h);
+      const v110 = project3D(s.x + r, s.y + r, s.z - r, w, h);
+      const v010 = project3D(s.x - r, s.y + r, s.z - r, w, h);
+      const v001 = project3D(s.x - r, s.y - r, s.z + r, w, h);
+      const v101 = project3D(s.x + r, s.y - r, s.z + r, w, h);
+      const v111 = project3D(s.x + r, s.y + r, s.z + r, w, h);
+      const v011 = project3D(s.x - r, s.y + r, s.z + r, w, h);
+
+      const fill = waveHit > 0.1 ? 'rgba(255, 138, 43, 0.34)' : 'rgba(167, 139, 250, 0.25)';
+      const stroke = waveHit > 0.1 ? '#ff9a3c' : '#a78bfa';
+      drawPoly3D([v001, v101, v111, v011], fill, stroke, 1.2);
+      drawPoly3D([v010, v110, v111, v011], fill, stroke, 1.2);
+      drawPoly3D([v000, v010, v011, v001], fill, stroke, 1.2);
+      drawPoly3D([v100, v110, v111, v101], fill, stroke, 1.2);
+      drawPoly3D([v000, v100, v110, v010], 'rgba(167, 139, 250, 0.36)', stroke, 1.5);
+    }
+
+    const labelP = project3D(s.x, s.y + (s.h ? s.h * 0.55 : s.r * 1.15) + 1.4, s.z, w, h);
+    simCtx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    simCtx.fillStyle = s.color;
+    simCtx.textAlign = 'center';
+    simCtx.fillText(s.name, labelP.sx, labelP.sy);
+  }
+}
+
+function renderForestGround(w, h) {
+  const { L, halfW, floorY } = getForestDimensions();
+
+  const c00 = project3D(-halfW, floorY, 0, w, h);
+  const c10 = project3D(halfW, floorY, 0, w, h);
+  const c11 = project3D(halfW, floorY, L, w, h);
+  const c01 = project3D(-halfW, floorY, L, w, h);
+
+  drawPoly3D([c00, c10, c11, c01], 'rgba(13, 34, 24, 0.45)', 'rgba(52, 211, 153, 0.25)', 1.2);
+
+  simCtx.strokeStyle = 'rgba(52, 211, 153, 0.11)';
+  simCtx.lineWidth = 1;
+  for (let i = 1; i < 10; i++) {
+    const z = (i / 10) * L;
+    const p1 = project3D(-halfW, floorY, z, w, h);
+    const p2 = project3D(halfW, floorY, z, w, h);
+    simCtx.beginPath();
+    simCtx.moveTo(p1.sx, p1.sy);
+    simCtx.lineTo(p2.sx, p2.sy);
+    simCtx.stroke();
+  }
+  for (let i = 1; i < 8; i++) {
+    const x = -halfW + (i / 8) * (halfW * 2);
+    const p1 = project3D(x, floorY, 0, w, h);
+    const p2 = project3D(x, floorY, L, w, h);
+    simCtx.beginPath();
+    simCtx.moveTo(p1.sx, p1.sy);
+    simCtx.lineTo(p2.sx, p2.sy);
+    simCtx.stroke();
+  }
+
+  const ridgeH = 14;
+  const b0 = project3D(-halfW, floorY, L, w, h);
+  const b1 = project3D(halfW, floorY, L, w, h);
+  const b2 = project3D(halfW, floorY + ridgeH, L, w, h);
+  const b3 = project3D(-halfW, floorY + ridgeH, L, w, h);
+  const flashAlpha = 0.12 + state.wallFlash * 0.28;
+  drawPoly3D(
+    [b0, b1, b2, b3],
+    state.wallFlash > 0.05 ? `rgba(255, 138, 43, ${flashAlpha})` : 'rgba(20, 83, 45, 0.24)',
+    state.wallFlash > 0.05 ? '#ff8a2b' : 'rgba(52, 211, 153, 0.45)',
+    1.4
+  );
+
+  const labelP = project3D(0, floorY + ridgeH + 3.2, L, w, h);
+  simCtx.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
+  simCtx.fillStyle = '#6ee7b7';
+  simCtx.textAlign = 'center';
+  simCtx.fillText(`Dense Treeline & Moss Bank (${L.toFixed(0)} ft / ${(L * 0.3048).toFixed(1)} m)`, labelP.sx, labelP.sy);
+}
+
+function renderForestTrees(w, h, trees, wavePosFt, currentPulseEnergy) {
+  const sorted = trees.map(t => ({
+    tree: t,
+    proj: project3D(t.x, t.baseY + t.height * 0.45, t.z, w, h)
+  })).sort((a, b) => b.proj.depth - a.proj.depth);
+
+  for (let i = 0; i < sorted.length; i++) {
+    const { tree: t } = sorted[i];
+    const waveHit = currentPulseEnergy > 0 && Math.abs(t.z - wavePosFt) < 8.5
+      ? (1 - Math.abs(t.z - wavePosFt) / 8.5) * Math.min(1, Math.pow(currentPulseEnergy, 0.35))
+      : 0;
+
+    const trunkTopY = t.baseY + t.height * 0.46;
+    const bL = project3D(t.x - t.trunkR, t.baseY, t.z, w, h);
+    const bR = project3D(t.x + t.trunkR, t.baseY, t.z, w, h);
+    const tL = project3D(t.x - t.trunkR * 0.62, trunkTopY, t.z, w, h);
+    const tR = project3D(t.x + t.trunkR * 0.62, trunkTopY, t.z, w, h);
+
+    drawPoly3D(
+      [bL, bR, tR, tL],
+      waveHit > 0.12 ? 'rgba(180, 95, 45, 0.85)' : 'rgba(120, 72, 42, 0.78)',
+      waveHit > 0.12 ? '#fb923c' : 'rgba(161, 98, 60, 0.7)',
+      1.1
+    );
+
+    if (t.type === 'pine') {
+      for (let tier = 0; tier < 3; tier++) {
+        const tierBotY = t.baseY + t.height * (0.32 + tier * 0.20);
+        const tierTopY = t.baseY + t.height * (0.62 + tier * 0.19);
+        const tierR = t.crownR * (1.05 - tier * 0.24);
+
+        const apex = project3D(t.x, tierTopY, t.z, w, h);
+        const pLeft = project3D(t.x - tierR, tierBotY, t.z, w, h);
+        const pRight = project3D(t.x + tierR, tierBotY, t.z, w, h);
+        const pFront = project3D(t.x, tierBotY, t.z - tierR * 0.85, w, h);
+        const pBack = project3D(t.x, tierBotY, t.z + tierR * 0.85, w, h);
+
+        const fillCol = waveHit > 0.12
+          ? `rgba(234, 138, 45, ${0.22 + waveHit * 0.18})`
+          : 'rgba(16, 125, 78, 0.24)';
+        const strokeCol = waveHit > 0.12
+          ? 'rgba(253, 186, 116, 0.65)'
+          : 'rgba(52, 211, 153, 0.42)';
+
+        drawPoly3D([apex, pLeft, pBack], fillCol, strokeCol, 0.9);
+        drawPoly3D([apex, pRight, pBack], fillCol, strokeCol, 0.9);
+        drawPoly3D([apex, pLeft, pFront], fillCol, strokeCol, 1.0);
+        drawPoly3D([apex, pRight, pFront], fillCol, strokeCol, 1.0);
+      }
+    } else {
+      const crownY = t.baseY + t.height * 0.68;
+      const centerP = project3D(t.x, crownY, t.z, w, h);
+      const edgeP = project3D(t.x + t.crownR, crownY, t.z, w, h);
+      const screenR = Math.max(9, Math.hypot(edgeP.sx - centerP.sx, edgeP.sy - centerP.sy));
+
+      const grad = simCtx.createRadialGradient(
+        centerP.sx - screenR * 0.28, centerP.sy - screenR * 0.28, screenR * 0.1,
+        centerP.sx, centerP.sy, screenR
+      );
+      if (waveHit > 0.12) {
+        grad.addColorStop(0, `rgba(255, 195, 110, ${0.42 + waveHit * 0.25})`);
+        grad.addColorStop(0.55, 'rgba(234, 115, 35, 0.26)');
+        grad.addColorStop(1, 'rgba(20, 83, 45, 0.08)');
+      } else {
+        grad.addColorStop(0, 'rgba(110, 231, 183, 0.34)');
+        grad.addColorStop(0.55, 'rgba(22, 135, 82, 0.24)');
+        grad.addColorStop(1, 'rgba(6, 78, 59, 0.06)');
+      }
+
+      simCtx.beginPath();
+      simCtx.arc(centerP.sx, centerP.sy, screenR, 0, Math.PI * 2);
+      simCtx.fillStyle = grad;
+      simCtx.fill();
+      simCtx.strokeStyle = waveHit > 0.12 ? 'rgba(251, 146, 60, 0.55)' : 'rgba(52, 211, 153, 0.35)';
+      simCtx.lineWidth = 1.1;
+      simCtx.stroke();
+    }
+  }
+}
+
+// Render an anisotropic, covariance-stretched 3D Gaussian Splat
+function drawGaussianSplat(sx, sy, rx, ry, angle, rCol, gCol, bCol, coreAlpha, edgeAlpha) {
+  simCtx.save();
+  simCtx.translate(sx, sy);
+  simCtx.rotate(angle);
+  simCtx.scale(rx, ry);
+
+  const grad = simCtx.createRadialGradient(0, 0, 0.0, 0, 0, 1.0);
+  grad.addColorStop(0.0, `rgba(${rCol}, ${gCol}, ${bCol}, ${coreAlpha.toFixed(3)})`);
+  grad.addColorStop(0.36, `rgba(${rCol}, ${gCol}, ${bCol}, ${(coreAlpha * 0.64).toFixed(3)})`);
+  grad.addColorStop(0.72, `rgba(${rCol}, ${gCol}, ${bCol}, ${(edgeAlpha * 0.25).toFixed(3)})`);
+  grad.addColorStop(1.0, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
+
+  simCtx.fillStyle = grad;
+  simCtx.beginPath();
+  simCtx.arc(0, 0, 1.0, 0, Math.PI * 2);
+  simCtx.fill();
+  simCtx.restore();
+}
+
+// Map normalized wall impact intensity [0..1] to vibrant Gaussian splat RGB
+function mapWallImpactColor(intensity) {
+  const t = Math.max(0, Math.min(1, intensity));
+  if (t < 0.25) {
+    // Deep indigo to electric cyan at low edge intensity
+    const k = t / 0.25;
+    return [
+      Math.round(79 + (56 - 79) * k),
+      Math.round(70 + (189 - 70) * k),
+      Math.round(229 + (248 - 229) * k)
+    ];
+  } else if (t < 0.55) {
+    // Cyan to emerald/amber at mid intensity
+    const k = (t - 0.25) / 0.30;
+    return [
+      Math.round(56 + (245 - 56) * k),
+      Math.round(189 + (158 - 189) * k),
+      Math.round(248 + (11 - 248) * k)
+    ];
+  } else if (t < 0.82) {
+    // Amber to incandescent orange-gold
+    const k = (t - 0.55) / 0.27;
+    return [
+      Math.round(245 + (255 - 245) * k),
+      Math.round(158 + (122 - 158) * k),
+      Math.round(11 + (24 - 11) * k)
+    ];
+  } else {
+    // Incandescent orange to white-hot core
+    const k = (t - 0.82) / 0.18;
+    return [
+      255,
+      Math.round(122 + (244 - 122) * k),
+      Math.round(24 + (214 - 24) * k)
+    ];
+  }
+}
+
+// Deposit a 3D spatial cluster of persistent Gaussian splats when the pulse strikes the wall
+function spawnWallImpactSplats(phys) {
+  const wallE = phys.energyAtPathFt(state.targetDistFt);
+  if (wallE <= 0) return;
+
+  // Visual excitation scaled from dB above receiver floor so even attenuated impacts leave clear imprints
+  const dbAboveFloor = Math.max(0, 10 * Math.log10(wallE / NOISE_FLOOR_ENERGY));
+  const baseImpact = Math.min(1.0, Math.pow(dbAboveFloor / 55, 0.68) * (0.55 + 0.45 * (1 - state.wallRefl * 0.45)));
+  if (baseImpact <= 0.03) return;
+
+  const L = state.targetDistFt;
+  const coneTan = Math.tan((state.beamAngle * Math.PI / 180) * 0.5);
+  const shapes = state.sceneMode === 'soundroom' ? getScientificShapes() : [];
+  const trees = state.sceneMode === 'forest' ? getForestTrees() : [];
+
+  let spanX, spanY, centerY, zWall, radiusScale;
+  if (state.sceneMode === 'soundroom') {
+    const dims = getRoomDimensions();
+    spanX = dims.halfW * 0.92;
+    spanY = dims.halfH * 0.92;
+    centerY = 0;
+    zWall = L - Math.min(2.6, L * 0.055);
+    radiusScale = Math.max(2.2, dims.halfW * 0.22);
+  } else if (state.sceneMode === 'forest') {
+    const dims = getForestDimensions();
+    spanX = dims.halfW * 0.92;
+    spanY = 7.0;
+    centerY = dims.floorY + 7.0;
+    zWall = L - 0.4;
+    radiusScale = Math.max(3.2, dims.halfW * 0.16);
+  } else {
+    const maxR = L * coneTan * 1.55;
+    const wallHalf = Math.max(14, maxR * 1.35);
+    spanX = wallHalf * 0.88;
+    spanY = wallHalf * 0.88;
+    centerY = 0;
+    zWall = L - 0.3;
+    radiusScale = Math.max(2.5, wallHalf * 0.22);
+  }
+
+  const beamRAtWall = Math.max(4.5, L * coneTan * 1.55);
+  const splats = [];
+  let peakRecorded = 0;
+
+  // 13x11 spatial grid across the target wall plane + jittered sub-splats for organic Gaussian density
+  const cols = 13;
+  const rows = 11;
+  for (let iy = 0; iy < rows; iy++) {
+    const ny = (iy / (rows - 1)) * 2 - 1;
+    for (let ix = 0; ix < cols; ix++) {
+      const nx = (ix / (cols - 1)) * 2 - 1;
+      const jitterX = (Math.sin(ix * 12.9898 + iy * 78.233) * 0.5) * (spanX / cols) * 0.65;
+      const jitterY = (Math.cos(ix * 45.164 + iy * 94.673) * 0.5) * (spanY / rows) * 0.65;
+      const wx = nx * spanX + jitterX;
+      const wy = centerY + ny * spanY + jitterY;
+
+      // Off-axis beam directivity envelope on the wall
+      const radialDist = Math.hypot(wx, wy - centerY);
+      const directivity = Math.exp(-0.5 * Math.pow(radialDist / (beamRAtWall * 1.05), 2));
+      if (directivity < 0.06) continue;
+
+      // Evaluate upstream obstacle/tree shadow occlusion at the wall plane
+      let shadowFactor = 1.0;
+      if (state.sceneMode === 'soundroom') {
+        shadowFactor = evaluateShapeFieldInteraction(wx, wy, L, shapes).shadowFactor;
+      } else if (state.sceneMode === 'forest') {
+        shadowFactor = evaluateForestFieldInteraction(wx, wy, L, trees).shadowFactor;
+      }
+
+      const intensity = Math.min(1.0, baseImpact * (0.18 + 0.82 * directivity) * shadowFactor);
+      if (intensity < 0.04) continue;
+
+      if (intensity > peakRecorded) peakRecorded = intensity;
+      const rgb = mapWallImpactColor(intensity);
+
+      splats.push({
+        wx,
+        wy,
+        wz: zWall,
+        intensity,
+        rgb,
+        baseR: radiusScale * (0.55 + intensity * 0.75),
+        aspect: 0.78 + ((ix + iy) % 3) * 0.14,
+        angle: ((ix * 0.41 + iy * 0.73) % Math.PI),
+        age: 0,
+        maxLife: state.wallSplatHold
+      });
+    }
+  }
+
+  state.wallSplats = splats;
+  state.wallSplatTimer = state.wallSplatHold;
+  state.wallSplatPeakIntensity = peakRecorded;
+}
+
+// Render persistent 3D Gaussian splats deposited on the target wall surface
+function renderPersistentWallSplats(w, h) {
+  if (!state.wallSplats || state.wallSplats.length === 0 || state.wallSplatTimer <= 0) return;
+
+  const projected = [];
+  for (let i = 0; i < state.wallSplats.length; i++) {
+    const sp = state.wallSplats[i];
+    const p = project3D(sp.wx, sp.wy, sp.wz, w, h);
+    projected.push({ sp, p });
+  }
+  projected.sort((a, b) => b.p.depth - a.p.depth);
+
+  simCtx.save();
+  simCtx.globalCompositeOperation = 'lighter';
+  const yawTilt = Math.sin(state.yaw) * 0.25;
+
+  for (let i = 0; i < projected.length; i++) {
+    const { sp, p } = projected[i];
+    const remainingRatio = Math.max(0, state.wallSplatTimer / Math.max(0.1, sp.maxLife));
+    // Hold crisp vibrant color across the majority of the 2.0s window, then smoothly fade in final 30%
+    const envelope = remainingRatio > 0.30
+      ? 1.0
+      : Math.pow(remainingRatio / 0.30, 1.35);
+
+    const screenR = Math.max(6, sp.baseR * p.scale * 0.25 * state.splatScale * (0.85 + 0.15 * envelope));
+    const rx = screenR * (1.12 + sp.intensity * 0.28);
+    const ry = screenR * sp.aspect;
+    const coreAlpha = (0.24 + sp.intensity * 0.56) * envelope;
+    const edgeAlpha = (0.14 + sp.intensity * 0.36) * envelope;
+
+    drawGaussianSplat(
+      p.sx,
+      p.sy,
+      rx,
+      ry,
+      sp.angle + yawTilt,
+      sp.rgb[0],
+      sp.rgb[1],
+      sp.rgb[2],
+      coreAlpha,
+      edgeAlpha
+    );
+  }
+  simCtx.restore();
+
+  // Live 2.0s imprint countdown badge anchored near the wall surface
+  const L = state.targetDistFt;
+  let badgeY = 14;
+  if (state.sceneMode === 'soundroom') {
+    badgeY = -getRoomDimensions().halfH - 2.6;
+  } else if (state.sceneMode === 'forest') {
+    badgeY = getForestDimensions().floorY + 18.2;
+  } else {
+    const coneTan = Math.tan((state.beamAngle * Math.PI / 180) * 0.5);
+    const wallHalf = Math.max(14, L * coneTan * 1.55 * 1.35);
+    badgeY = -wallHalf - 2.8;
+  }
+
+  const badgeP = project3D(0, badgeY, L, w, h);
+  const peakPct = Math.round(state.wallSplatPeakIntensity * 100);
+  simCtx.save();
+  simCtx.font = '700 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+  simCtx.fillStyle = '#fdba74';
+  simCtx.textAlign = 'center';
+  simCtx.fillText(
+    `Wall Gaussian Imprint: ${state.wallSplatTimer.toFixed(1)}s hold | Peak Intensity: ${peakPct}%`,
+    badgeP.sx,
+    badgeP.sy
+  );
+  simCtx.restore();
+}
+
+function updateProbeTelemetryHUD(v) {
+  document.getElementById('probeTitleText').textContent = `3D Voxel Probe #${v.id}`;
+  document.getElementById('probeSwatch').style.background = `rgb(${v.splatRGB[0]}, ${v.splatRGB[1]}, ${v.splatRGB[2]})`;
+  document.getElementById('p-pos').textContent = `${v.wx.toFixed(1)}, ${v.wy.toFixed(1)}, ${v.wz.toFixed(1)} ft`;
+  const dESign = v.dEdt >= 0 ? '+' : '';
+  document.getElementById('p-energy').textContent = `${v.energyDensityMJ.toFixed(2)} mJ/m³ (${dESign}${v.dEdt.toFixed(2)})`;
+  document.getElementById('p-pressure').textContent = `${v.pressurePa.toFixed(2)} Pa (${v.splDb.toFixed(1)} dB)`;
+  document.getElementById('p-temp').textContent = `${v.tempC.toFixed(2)}°C (+${v.deltaTempMK.toFixed(1)} mK)`;
+  document.getElementById('p-vel').textContent = `${v.velMag.toFixed(1)} mm/s`;
+  const shadowPct = Math.round((1 - v.shadowFactor) * 100);
+  const collPct = Math.round(v.collisionIndex * 100);
+  document.getElementById('p-coll').textContent = `${collPct}% • ${shadowPct}% Shadow`;
+  document.getElementById('p-zone').textContent = `Zone: ${v.zoneLabel}`;
+  document.getElementById('p-rgb').textContent = `RGB(${v.splatRGB[0]}, ${v.splatRGB[1]}, ${v.splatRGB[2]})`;
+}
+
+let lastTime = performance.now();
+
+function animate(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+  lastTime = now;
+
+  const phys = computePhysics();
+  const prevCycle = state.pulseCycle;
+  const cycleSpeed = 0.34 * state.simSpeed * (100 / Math.max(25, state.targetDistFt * 0.75 + 25));
+  state.pulseCycle += dt * cycleSpeed;
+  if (state.pulseCycle >= 1.0) {
+    state.pulseCycle -= 1.0;
+    state.zeroDotTriggeredThisCycle = false;
+  }
+
+  if (prevCycle < 0.5 && state.pulseCycle >= 0.5) {
+    const wallE = phys.energyAtPathFt(state.targetDistFt);
+    if (wallE > 0) {
+      state.wallFlash = 1.0;
+      spawnWallImpactSplats(phys);
+    }
+  }
+  state.wallFlash = Math.max(0, state.wallFlash - dt * 2.5);
+  if (state.wallSplatTimer > 0) {
+    state.wallSplatTimer = Math.max(0, state.wallSplatTimer - dt);
+    if (state.wallSplatTimer === 0) {
+      state.wallSplats = [];
+    }
+  }
+
+  const currentPathFt = state.pulseCycle * phys.roundTripFt;
+  const isOutbound = state.pulseCycle <= 0.5;
+  const wavePosFt = isOutbound
+    ? (state.pulseCycle * 2) * state.targetDistFt
+    : (1 - (state.pulseCycle - 0.5) * 2) * state.targetDistFt;
+  const currentPulseEnergy = phys.energyAtPathFt(currentPathFt);
+  const secondaryWaveFt = !isOutbound
+    ? Math.max(0, state.targetDistFt - (state.pulseCycle - 0.5) * 2 * state.targetDistFt * 0.65)
+    : Math.max(0, wavePosFt - state.targetDistFt * 0.28);
+
+  if (currentPulseEnergy <= 0 && !state.zeroDotTriggeredThisCycle) {
+    let extFt = currentPathFt;
+    for (let s = 0; s <= phys.roundTripFt; s += 0.5) {
+      if (phys.energyAtPathFt(s) <= 0) {
+        extFt = s;
+        break;
+      }
+    }
+    state.zeroDotDistFt = extFt;
+    state.zeroDotTimer = 2.0;
+    state.zeroDotTriggeredThisCycle = true;
+  }
+  if (state.zeroDotTimer > 0) {
+    state.zeroDotTimer = Math.max(0, state.zeroDotTimer - dt);
+  }
+
+  const decayRate = dt / state.decayTau;
+  const coneTan = Math.tan((state.beamAngle * Math.PI / 180) * 0.5);
+  const shapes = state.sceneMode === 'soundroom' ? getScientificShapes() : [];
+  const trees = state.sceneMode === 'forest' ? getForestTrees() : [];
+
+  let activeOrangeCount = 0;
+  let activeTotal = 0;
+  let hotspotVoxel = null;
+  let maxHotspotScore = -1;
+
+  if (state.sceneMode === 'soundroom' || state.sceneMode === 'forest') {
+    const isRoom = state.sceneMode === 'soundroom';
+    const dims = isRoom ? getRoomDimensions() : getForestDimensions();
+    const L = dims.L;
+    const halfW = dims.halfW;
+
+    for (let i = 0; i < roomVoxels.length; i++) {
+      const v = roomVoxels[i];
+      v.wx = v.nx * halfW;
+      v.wy = isRoom
+        ? v.ny * dims.halfH
+        : dims.floorY + ((v.ny + 1) * 0.5) * (dims.canopyTopY - dims.floorY);
+      v.wz = v.nz * L;
+      v.distFt = v.wz;
+
+      const interaction = isRoom
+        ? evaluateShapeFieldInteraction(v.wx, v.wy, v.wz, shapes)
+        : evaluateForestFieldInteraction(v.wx, v.wy, v.wz, trees);
+
+      v.shadowFactor = interaction.shadowFactor;
+      v.scatterBoost = interaction.scatterBoost;
+      v.insideShape = isRoom ? interaction.insideShape : interaction.insideTrunk;
+      v.zoneLabel = interaction.zoneLabel;
+
+      if (v.insideShape) {
+        v.energy = 0;
+        v.prevEnergy = 0;
+        v.dEdt = 0;
+        v.collisionIndex = 0;
+        continue;
+      }
+      activeTotal++;
+      v.prevEnergy = v.energy;
+
+      const beamRAtZ = Math.max(isRoom ? 4.5 : 7.5, v.wz * coneTan * 1.45);
+      const radialDist = Math.hypot(v.wx, isRoom ? v.wy : v.wy - 2);
+      const beamProfile = Math.exp(-0.5 * Math.pow(radialDist / (beamRAtZ * 1.15), 2));
+      const directivityWeight = (isRoom ? 0.25 : 0.22) + (isRoom ? 0.75 : 0.78) * beamProfile;
+
+      const dWave = Math.abs(v.wz - wavePosFt);
+      const waveThickness = Math.max(isRoom ? 5.5 : 7.0, L * 0.12);
+      const dbAboveFloor = currentPulseEnergy > 0
+        ? Math.max(0, 10 * Math.log10(currentPulseEnergy / NOISE_FLOOR_ENERGY))
+        : 0;
+      const visualExcitation = Math.pow(dbAboveFloor / 55, 0.72);
+
+      let hitEnergy = 0;
+      if (dWave < waveThickness && currentPulseEnergy > 0) {
+        const rawHit = (1 - dWave / waveThickness) * visualExcitation * directivityWeight * v.shadowFactor;
+        const scatteredHit = rawHit * (0.65 + 0.55 * Math.min(1, phys.alphaDbPerM * 0.75)) + v.scatterBoost * visualExcitation * 0.68;
+        hitEnergy = Math.min(1.0, scatteredHit * 1.25);
+      }
+
+      if (isRoom && state.multiBounce && currentPulseEnergy > 0 && secondaryWaveFt > 0) {
+        const dSec = Math.abs(v.wz - secondaryWaveFt);
+        if (dSec < waveThickness * 0.85) {
+          const secHit = (1 - dSec / (waveThickness * 0.85)) * visualExcitation * state.wallRefl * 0.55 * v.shadowFactor;
+          hitEnergy = Math.max(hitEnergy, secHit);
+        }
+      }
+
+      if (hitEnergy > 0) {
+        v.energy = Math.min(1.0, Math.max(v.energy, hitEnergy));
+      } else {
+        v.energy = Math.max(0, v.energy - decayRate);
+      }
+
+      v.dEdt = (v.energy - v.prevEnergy) / dt;
+      const wallProx = Math.max(0, 1 - Math.abs(L - v.wz) / Math.max(4, L * 0.12));
+      v.collisionIndex = Math.min(1, v.energy * (v.scatterBoost * 1.15 + wallProx * 0.65 + (1 - v.shadowFactor) * 0.45));
+
+      if (v.energy > 0.08) activeOrangeCount++;
+
+      v.vibPhase += dt * (26 + state.freqKhz * 0.6) * state.simSpeed;
+      const dirSign = isOutbound ? 1 : -1;
+      const wavePhase = (v.wz - wavePosFt) * 0.65 + v.vibPhase * 0.35;
+      const pPeak = 3.6 * Math.pow(v.energy, 0.75);
+      v.pressurePa = pPeak * Math.cos(wavePhase);
+      v.splDb = v.energy > 1e-4 ? Math.min(118, 42 + 72 * Math.pow(v.energy, 0.45)) : 35.0;
+      v.energyDensityMJ = (pPeak * pPeak) / (2 * phys.rho * phys.c * phys.c) * 1e6;
+
+      const uPeakMm = ((pPeak / phys.impedanceZ) * 1000) * state.vibAmp;
+      const cosOsc = Math.cos(wavePhase);
+      v.velZ = (dirSign * 0.85 + interaction.normalZ * 0.45) * uPeakMm * cosOsc;
+      v.velX = interaction.normalX * uPeakMm * 0.75 * cosOsc;
+      v.velY = interaction.normalY * uPeakMm * 0.75 * cosOsc;
+      v.velMag = Math.hypot(v.velX, v.velY, v.velZ);
+
+      const heightStrat = isRoom ? (v.ny * 0.35) : ((v.ny + 1) * 0.25);
+      v.deltaTempMK = v.energy * (1.8 + phys.alphaDbPerM * 2.4 + v.collisionIndex * 3.2);
+      v.tempC = state.tempC + heightStrat + v.deltaTempMK * 0.001;
+
+      const amp = v.energy * 1.15 * state.vibAmp;
+      v.dispZ = Math.sin(v.vibPhase) * amp;
+      v.dispX = Math.cos(v.vibPhase * 0.9) * amp * 0.6;
+      v.dispY = Math.sin(v.vibPhase * 1.1) * amp * 0.6;
+
+      const score = v.energy * 0.65 + v.collisionIndex * 0.35;
+      if (score > maxHotspotScore) {
+        maxHotspotScore = score;
+        hotspotVoxel = v;
+      }
+    }
+  } else {
+    for (let i = 0; i < coneVoxels.length; i++) {
+      const v = coneVoxels[i];
+      const baseR = v.distFt * coneTan * 1.55;
+      v.wx = v.nx * baseR;
+      v.wy = v.ny * baseR;
+      v.wz = v.distFt;
+      v.zoneLabel = 'Free Air Beam Cone';
+      v.shadowFactor = 1.0;
+
+      if (v.distFt > state.targetDistFt) {
+        v.energy = 0;
+        v.prevEnergy = 0;
+        v.dEdt = 0;
+        v.collisionIndex = 0;
+        v.dispX = v.dispY = v.dispZ = 0;
+        continue;
+      }
+      activeTotal++;
+      v.prevEnergy = v.energy;
+
+      const dWave = Math.abs(v.distFt - wavePosFt);
+      if (dWave < 6.5 && currentPulseEnergy > 0) {
+        const dbAboveFloor = Math.max(0, 10 * Math.log10(currentPulseEnergy / NOISE_FLOOR_ENERGY));
+        const visualExcitation = Math.pow(dbAboveFloor / 55, 0.72);
+        const hitStrength = (1 - dWave / 6.5) * visualExcitation * (0.45 + 0.55 * Math.min(1, phys.alphaDbPerM * 0.65));
+        v.energy = Math.min(1.0, Math.max(v.energy, hitStrength * 1.35));
+      } else {
+        v.energy = Math.max(0, v.energy - decayRate);
+      }
+
+      v.dEdt = (v.energy - v.prevEnergy) / dt;
+      const wallProx = Math.max(0, 1 - Math.abs(state.targetDistFt - v.distFt) / 6.5);
+      v.collisionIndex = Math.min(1, v.energy * wallProx * 0.85);
+
+      if (v.energy > 0.08) activeOrangeCount++;
+
+      v.vibPhase += dt * (28 + state.freqKhz * 0.6) * state.simSpeed;
+      const dirSign = isOutbound ? 1 : -1;
+      const wavePhase = (v.distFt - wavePosFt) * 0.65 + v.vibPhase * 0.35;
+      const pPeak = 3.6 * Math.pow(v.energy, 0.75);
+      v.pressurePa = pPeak * Math.cos(wavePhase);
+      v.splDb = v.energy > 1e-4 ? Math.min(118, 42 + 72 * Math.pow(v.energy, 0.45)) : 35.0;
+      v.energyDensityMJ = (pPeak * pPeak) / (2 * phys.rho * phys.c * phys.c) * 1e6;
+
+      const uPeakMm = ((pPeak / phys.impedanceZ) * 1000) * state.vibAmp;
+      v.velZ = dirSign * uPeakMm * Math.cos(wavePhase);
+      v.velX = 0;
+      v.velY = 0;
+      v.velMag = Math.abs(v.velZ);
+
+      v.deltaTempMK = v.energy * (1.5 + phys.alphaDbPerM * 2.2);
+      v.tempC = state.tempC + v.deltaTempMK * 0.001;
+
+      const amp = v.energy * 1.65 * state.vibAmp;
+      v.dispZ = Math.sin(v.vibPhase) * amp * 1.3;
+      v.dispX = Math.cos(v.vibPhase * 0.9) * amp * 0.7;
+      v.dispY = Math.sin(v.vibPhase * 1.1) * amp * 0.7;
+
+      if (v.energy > maxHotspotScore) {
+        maxHotspotScore = v.energy;
+        hotspotVoxel = v;
+      }
+    }
+  }
+
+  const activePct = activeTotal > 0 ? (activeOrangeCount / activeTotal) * 100 : 0;
+  document.getElementById('chartStatus').textContent =
+    state.zeroDotTimer > 0
+      ? `ZERO ENERGY MARKER: ${state.zeroDotTimer.toFixed(1)}s (@ ${state.zeroDotDistFt.toFixed(0)} ft) | Active Voxels: ${activePct.toFixed(1)}%`
+      : `Active Excited Voxels: ${activePct.toFixed(1)}%`;
+
+  render3DScene(now, phys, coneTan, wavePosFt, secondaryWaveFt, isOutbound, currentPulseEnergy, shapes, trees, hotspotVoxel);
+  renderDecayChart(phys, currentPathFt, shapes);
+
+  requestAnimationFrame(animate);
+}
+
+function render3DScene(now, phys, coneTan, wavePosFt, secondaryWaveFt, isOutbound, currentPulseEnergy, shapes, trees, hotspotVoxel) {
+  const w = simCanvas.clientWidth;
+  const h = simCanvas.clientHeight;
+  simCtx.clearRect(0, 0, w, h);
+
+  const phaseText = document.getElementById('phaseText');
+  const phaseDot = document.getElementById('phaseDot');
+  const envPrefix = state.sceneMode === 'soundroom'
+    ? 'CHAMBER'
+    : (state.sceneMode === 'forest' ? 'FOREST' : 'OUTBOUND');
+  const currentPathFt = state.pulseCycle * phys.roundTripFt;
+
+  if (currentPulseEnergy <= 0) {
+    phaseText.textContent = `SIGNAL EXTINCT (<-55 dB FLOOR) @ ${state.zeroDotDistFt ? state.zeroDotDistFt.toFixed(0) : currentPathFt.toFixed(0)} ft`;
+    phaseDot.style.background = '#f87171';
+    phaseDot.style.boxShadow = '0 0 8px #f87171';
+    phaseText.style.color = '#f87171';
+  } else if (isOutbound) {
+    phaseText.textContent = `${envPrefix} PULSE: ${wavePosFt.toFixed(0)} / ${state.targetDistFt} ft (${formatEnergyPct(currentPulseEnergy)})`;
+    phaseDot.style.background = state.sceneMode === 'forest' ? '#34d399' : (state.gaussianSplat ? '#818cf8' : '#38bdf8');
+    phaseDot.style.boxShadow = state.sceneMode === 'forest' ? '0 0 8px #34d399' : (state.gaussianSplat ? '0 0 8px #818cf8' : '0 0 8px #38bdf8');
+    phaseText.style.color = state.sceneMode === 'forest' ? '#6ee7b7' : (state.gaussianSplat ? '#a5b4fc' : '#38bdf8');
+  } else {
+    const imprintTag = state.wallSplatTimer > 0 ? ` • Wall Splat: ${state.wallSplatTimer.toFixed(1)}s` : '';
+    phaseText.textContent = `ECHO RETURN: ${wavePosFt.toFixed(0)} → 0 ft (${formatEnergyPct(currentPulseEnergy)})${imprintTag}`;
+    phaseDot.style.background = '#ff7a12';
+    phaseDot.style.boxShadow = '0 0 8px #ff7a12';
+    phaseText.style.color = '#fb923c';
+  }
+
+  if (state.sceneMode === 'soundroom') {
+    renderSoundRoomEnclosure(w, h, wavePosFt, currentPulseEnergy);
+  } else if (state.sceneMode === 'forest') {
+    renderForestGround(w, h);
+  } else {
+    const gridMaxZ = Math.max(100, Math.ceil(state.targetDistFt / 10) * 10);
+    simCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    simCtx.lineWidth = 1;
+    const floorY = -26;
+    for (let z = 0; z <= gridMaxZ; z += 10) {
+      const p1 = project3D(-32, floorY, z, w, h);
+      const p2 = project3D(32, floorY, z, w, h);
+      simCtx.beginPath();
+      simCtx.moveTo(p1.sx, p1.sy);
+      simCtx.lineTo(p2.sx, p2.sy);
+      simCtx.stroke();
+    }
+    for (let x = -30; x <= 30; x += 10) {
+      const p1 = project3D(x, floorY, 0, w, h);
+      const p2 = project3D(x, floorY, gridMaxZ, w, h);
+      simCtx.beginPath();
+      simCtx.moveTo(p1.sx, p1.sy);
+      simCtx.lineTo(p2.sx, p2.sy);
+      simCtx.stroke();
+    }
+  }
+
+  // Draw acoustic beam cone guide
+  const maxR = state.targetDistFt * coneTan * 1.55;
+  const originP = project3D(0, 0, 0, w, h);
+  const ringPts = [];
+  const SEG = 32;
+  for (let i = 0; i <= SEG; i++) {
+    const a = (i / SEG) * Math.PI * 2;
+    ringPts.push(project3D(Math.cos(a) * maxR, Math.sin(a) * maxR, state.targetDistFt, w, h));
+  }
+
+  simCtx.strokeStyle = state.sceneMode !== 'none' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(56, 189, 248, 0.16)';
+  simCtx.lineWidth = 1;
+  for (let i = 0; i < SEG; i += 4) {
+    simCtx.beginPath();
+    simCtx.moveTo(originP.sx, originP.sy);
+    simCtx.lineTo(ringPts[i].sx, ringPts[i].sy);
+    simCtx.stroke();
+  }
+
+  if (state.sceneMode === 'none') {
+    const wallHalf = Math.max(14, maxR * 1.35);
+    const wCorners = [
+      project3D(-wallHalf, -wallHalf, state.targetDistFt, w, h),
+      project3D(wallHalf, -wallHalf, state.targetDistFt, w, h),
+      project3D(wallHalf, wallHalf, state.targetDistFt, w, h),
+      project3D(-wallHalf, wallHalf, state.targetDistFt, w, h)
+    ];
+    simCtx.beginPath();
+    simCtx.moveTo(wCorners[0].sx, wCorners[0].sy);
+    for (let i = 1; i < 4; i++) simCtx.lineTo(wCorners[i].sx, wCorners[i].sy);
+    simCtx.closePath();
+    const flashAlpha = 0.08 + state.wallFlash * 0.35;
+    simCtx.fillStyle = state.wallFlash > 0.05
+      ? `rgba(255, 138, 43, ${flashAlpha})`
+      : `rgba(52, 211, 153, 0.08)`;
+    simCtx.fill();
+    simCtx.strokeStyle = state.wallFlash > 0.05 ? '#ff8a2b' : '#34d399';
+    simCtx.lineWidth = 1.6;
+    simCtx.stroke();
+
+    const wallTopLabel = project3D(0, wallHalf + 3.5, state.targetDistFt, w, h);
+    simCtx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+    simCtx.fillStyle = '#34d399';
+    simCtx.textAlign = 'center';
+    simCtx.fillText(`Target Wall (${state.targetDistFt} ft / ${(state.targetDistFt*0.3048).toFixed(1)} m)`, wallTopLabel.sx, wallTopLabel.sy);
+  }
+
+  // Cone intersection ring on target wall
+  simCtx.beginPath();
+  simCtx.moveTo(ringPts[0].sx, ringPts[0].sy);
+  for (let i = 1; i < ringPts.length; i++) simCtx.lineTo(ringPts[i].sx, ringPts[i].sy);
+  simCtx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+  simCtx.lineWidth = 1.5;
+  simCtx.stroke();
+
+  // Persistent 2.0-second Gaussian splatting wall impact imprint
+  renderPersistentWallSplats(w, h);
+
+  // Primary Wavefront Ring
+  if (currentPulseEnergy > 0 && wavePosFt <= state.targetDistFt) {
+    const waveR = Math.max(1.2, wavePosFt * coneTan * 1.55);
+    const wRing = [];
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2;
+      wRing.push(project3D(Math.cos(a) * waveR, Math.sin(a) * waveR, wavePosFt, w, h));
+    }
+    const ringAlpha = 0.35 + Math.pow(currentPulseEnergy, 0.25) * 0.65;
+    simCtx.beginPath();
+    simCtx.moveTo(wRing[0].sx, wRing[0].sy);
+    for (let i = 1; i < wRing.length; i++) simCtx.lineTo(wRing[i].sx, wRing[i].sy);
+    simCtx.strokeStyle = isOutbound
+      ? `rgba(56, 189, 248, ${ringAlpha})`
+      : `rgba(255, 122, 18, ${ringAlpha})`;
+    simCtx.lineWidth = 2.4;
+    simCtx.stroke();
+  }
+
+  // Secondary Multi-Bounce Wavefront Guide Ring
+  if (state.sceneMode === 'soundroom' && state.multiBounce && currentPulseEnergy > 0 && secondaryWaveFt > 0 && secondaryWaveFt <= state.targetDistFt) {
+    const secR = Math.max(1.5, secondaryWaveFt * coneTan * 1.45);
+    simCtx.beginPath();
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2;
+      const pt = project3D(Math.cos(a) * secR, Math.sin(a) * secR, secondaryWaveFt, w, h);
+      if (i === 0) simCtx.moveTo(pt.sx, pt.sy);
+      else simCtx.lineTo(pt.sx, pt.sy);
+    }
+    simCtx.strokeStyle = 'rgba(167, 139, 250, 0.32)';
+    simCtx.lineWidth = 1.3;
+    simCtx.stroke();
+  }
+
+  // Project and depth-sort voxels
+  const projected = [];
+  if (state.sceneMode === 'soundroom') {
+    const { L, halfW, halfH } = getRoomDimensions();
+    for (let i = 0; i < roomVoxels.length; i++) {
+      const v = roomVoxels[i];
+      if (v.insideShape) continue;
+      const x = v.nx * halfW + v.dispX;
+      const y = v.ny * halfH + v.dispY;
+      const z = v.nz * L + v.dispZ;
+      const p = project3D(x, y, z, w, h);
+      v.screenX = p.sx;
+      v.screenY = p.sy;
+      projected.push({ v, p, distFt: z });
+    }
+  } else if (state.sceneMode === 'forest') {
+    const { L, halfW, floorY, canopyTopY } = getForestDimensions();
+    for (let i = 0; i < roomVoxels.length; i++) {
+      const v = roomVoxels[i];
+      if (v.insideShape) continue;
+      const x = v.nx * halfW + v.dispX;
+      const y = floorY + ((v.ny + 1) * 0.5) * (canopyTopY - floorY) + v.dispY;
+      const z = v.nz * L + v.dispZ;
+      const p = project3D(x, y, z, w, h);
+      v.screenX = p.sx;
+      v.screenY = p.sy;
+      projected.push({ v, p, distFt: z });
+    }
+  } else {
+    for (let i = 0; i < coneVoxels.length; i++) {
+      const v = coneVoxels[i];
+      const baseR = v.distFt * coneTan * 1.55;
+      const x = v.nx * baseR + v.dispX;
+      const y = v.ny * baseR + v.dispY;
+      const z = v.distFt + v.dispZ;
+      const p = project3D(x, y, z, w, h);
+      v.screenX = p.sx;
+      v.screenY = p.sy;
+      projected.push({ v, p, distFt: v.distFt });
+    }
+  }
+  projected.sort((a, b) => b.p.depth - a.p.depth);
+
+  // Render voxels via Anisotropic 3D Gaussian Splatting or Discrete Shaded Spheres
+  const isVolumetricEnv = state.sceneMode !== 'none';
+  if (state.gaussianSplat) {
+    simCtx.save();
+    simCtx.globalCompositeOperation = 'lighter';
+    const baseTilt = Math.sin(state.yaw) * 0.35;
+
+    for (let i = 0; i < projected.length; i++) {
+      const { v, p, distFt } = projected[i];
+      if (!isVolumetricEnv && distFt > state.targetDistFt) continue;
+
+      const e = v.energy;
+      const shadow = v.shadowFactor;
+      const distNorm = Math.min(1, distFt / Math.max(10, state.targetDistFt));
+      const spatialTransmittance = Math.exp(-phys.alphaDbPerM * (distFt * 0.3048) * 0.22);
+
+      // Compute anisotropic covariance radii stretched along local particle velocity vector
+      const velStretch = Math.min(0.85, (v.velMag / 35) * 0.55);
+      const wakeCompression = 0.72 + 0.28 * shadow;
+      const baseSplatR = Math.max(5.5, (isVolumetricEnv ? 11.2 : 10.5) * p.scale * 0.25 * state.splatScale);
+      const rx = baseSplatR * (1.16 + e * 0.45 + velStretch) * wakeCompression;
+      const ry = baseSplatR * (0.82 + e * 0.32 - velStretch * 0.15) * wakeCompression;
+      const splatAngle = baseTilt + Math.atan2(v.velY, Math.max(0.1, Math.abs(v.velZ))) * 0.55;
+
+      const { rCol, gCol, bCol, coreAlpha } = computeVoxelColorAndAlpha(v, distNorm, spatialTransmittance);
+      drawGaussianSplat(p.sx, p.sy, rx, ry, splatAngle, rCol, gCol, bCol, coreAlpha, coreAlpha * 0.62);
+    }
+    simCtx.restore();
+  } else {
+    for (let i = 0; i < projected.length; i++) {
+      const { v, p, distFt } = projected[i];
+      const beyond = !isVolumetricEnv && distFt > state.targetDistFt;
+      const baseRadius = Math.max(1.8, (isVolumetricEnv ? 2.3 : 2.7) * p.scale * 0.28);
+
+      if (beyond) {
+        simCtx.beginPath();
+        simCtx.arc(p.sx, p.sy, baseRadius * 0.75, 0, Math.PI * 2);
+        simCtx.fillStyle = 'rgba(51, 65, 85, 0.25)';
+        simCtx.fill();
+        continue;
+      }
+
+      const e = v.energy;
+      const shadow = v.shadowFactor;
+      const distNorm = Math.min(1, distFt / Math.max(10, state.targetDistFt));
+      const spatialTransmittance = Math.exp(-phys.alphaDbPerM * (distFt * 0.3048) * 0.22);
+      const { rCol, gCol, bCol } = computeVoxelColorAndAlpha(v, distNorm, spatialTransmittance);
+      const rad = baseRadius * (1 + e * 0.45) * (0.75 + 0.25 * shadow);
+      const alpha = 0.38 + 0.62 * shadow;
+
+      if (e > 0.08) {
+        const grad = simCtx.createRadialGradient(p.sx, p.sy, rad * 0.2, p.sx, p.sy, rad * 2.4);
+        grad.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, ${e * 0.62})`);
+        grad.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, 0)`);
+        simCtx.fillStyle = grad;
+        simCtx.beginPath();
+        simCtx.arc(p.sx, p.sy, rad * 2.4, 0, Math.PI * 2);
+        simCtx.fill();
+      }
+
+      const sphereGrad = simCtx.createRadialGradient(
+        p.sx - rad * 0.3, p.sy - rad * 0.3, rad * 0.1,
+        p.sx, p.sy, rad
+      );
+      sphereGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.65 + e * 0.25) * alpha})`);
+      sphereGrad.addColorStop(0.35, `rgba(${rCol}, ${gCol}, ${bCol}, ${alpha})`);
+      sphereGrad.addColorStop(1, `rgba(${Math.round(rCol*0.45)}, ${Math.round(gCol*0.45)}, ${Math.round(bCol*0.45)}, ${0.95 * alpha})`);
+
+      simCtx.beginPath();
+      simCtx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+      simCtx.fillStyle = sphereGrad;
+      simCtx.fill();
+    }
+  }
+
+  // Render Scientific Geometric Shapes or Forest Grove Trees
+  if (state.sceneMode === 'soundroom' && shapes.length > 0) {
+    renderScientificShapes(w, h, shapes, wavePosFt, currentPulseEnergy);
+  } else if (state.sceneMode === 'forest' && trees.length > 0) {
+    renderForestTrees(w, h, trees, wavePosFt, currentPulseEnergy);
+  }
+
+  // Resolve active 3D Voxel Probe (Auto-Peak, Hover Raycast, or Locked)
+  const activeList = isVolumetricEnv ? roomVoxels : coneVoxels;
+  let probedVoxel = null;
+
+  if (state.probeMode === 'auto' && hotspotVoxel) {
+    probedVoxel = hotspotVoxel;
+    state.selectedVoxelIdx = hotspotVoxel.id;
+  } else if (state.probeMode === 'hover' && state.mouseInside) {
+    let bestD = 38;
+    for (let i = 0; i < projected.length; i++) {
+      const { v, p } = projected[i];
+      const d = Math.hypot(p.sx - state.mouseX, p.sy - state.mouseY);
+      if (d < bestD) {
+        bestD = d;
+        probedVoxel = v;
+      }
+    }
+    if (probedVoxel) state.selectedVoxelIdx = probedVoxel.id;
+  }
+
+  if (!probedVoxel) {
+    probedVoxel = activeList[Math.min(activeList.length - 1, state.selectedVoxelIdx)] || hotspotVoxel || activeList[0];
+  }
+
+  if (probedVoxel) {
+    updateProbeTelemetryHUD(probedVoxel);
+    // Draw 3D Voxel Probe Targeting Reticle & Particle Velocity Vector Arrow
+    const px = probedVoxel.screenX;
+    const py = probedVoxel.screenY;
+
+    simCtx.save();
+    simCtx.strokeStyle = '#fde047';
+    simCtx.lineWidth = 1.6;
+    simCtx.beginPath();
+    simCtx.arc(px, py, 11, 0, Math.PI * 2);
+    simCtx.stroke();
+
+    // Crosshair ticks
+    simCtx.beginPath();
+    simCtx.moveTo(px - 16, py); simCtx.lineTo(px - 7, py);
+    simCtx.moveTo(px + 7, py); simCtx.lineTo(px + 16, py);
+    simCtx.moveTo(px, py - 16); simCtx.lineTo(px, py - 7);
+    simCtx.moveTo(px, py + 7); simCtx.lineTo(px, py + 16);
+    simCtx.stroke();
+
+    // Particle velocity vector arrow
+    if (probedVoxel.velMag > 0.5) {
+      const vecEnd = project3D(
+        probedVoxel.wx + probedVoxel.velX * 0.14,
+        probedVoxel.wy + probedVoxel.velY * 0.14,
+        probedVoxel.wz + probedVoxel.velZ * 0.14,
+        w, h
+      );
+      simCtx.strokeStyle = '#38bdf8';
+      simCtx.lineWidth = 2;
+      simCtx.beginPath();
+      simCtx.moveTo(px, py);
+      simCtx.lineTo(vecEnd.sx, vecEnd.sy);
+      simCtx.stroke();
+    }
+
+    simCtx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    simCtx.fillStyle = '#fde047';
+    simCtx.textAlign = 'left';
+    simCtx.fillText(`PROBE #${probedVoxel.id} (${probedVoxel.splDb.toFixed(0)} dB)`, px + 14, py - 6);
+    simCtx.restore();
+  }
+
+  // Acoustic Transceiver Array node at 0 ft
+  simCtx.beginPath();
+  simCtx.arc(originP.sx, originP.sy, 6, 0, Math.PI * 2);
+  simCtx.fillStyle = '#38bdf8';
+  simCtx.fill();
+  simCtx.strokeStyle = '#ffffff';
+  simCtx.lineWidth = 1.5;
+  simCtx.stroke();
+
+  simCtx.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
+  simCtx.fillStyle = '#f8fafc';
+  simCtx.textAlign = 'left';
+  simCtx.fillText('Acoustic Array (0 ft)', originP.sx + 10, originP.sy + 4);
+}
+
+function renderDecayChart(phys, currentPathFt, shapes) {
+  const w = chartCanvas.clientWidth;
+  const h = chartCanvas.clientHeight;
+  chartCtx.clearRect(0, 0, w, h);
+
+  const padL = 44, padR = 22, padT = 12, padB = 24;
+  const plotW = Math.max(10, w - padL - padR);
+  const plotH = Math.max(10, h - padT - padB);
+  const maxDist = phys.roundTripFt;
+
+  const toX = (dFt) => padL + (dFt / maxDist) * plotW;
+  const toY = (eFrac) => padT + (1 - eFrac) * plotH;
+
+  chartCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+  chartCtx.lineWidth = 1;
+  chartCtx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+  chartCtx.fillStyle = '#94a3b8';
+  chartCtx.textAlign = 'right';
+
+  [0, 0.25, 0.5, 0.75, 1.0].forEach(val => {
+    const y = toY(val);
+    chartCtx.beginPath();
+    chartCtx.moveTo(padL, y);
+    chartCtx.lineTo(padL + plotW, y);
+    chartCtx.stroke();
+    chartCtx.fillText(`${Math.round(val * 100)}%`, padL - 6, y + 3);
+  });
+
+  chartCtx.textAlign = 'center';
+  const numTicks = 5;
+  for (let i = 0; i <= numTicks; i++) {
+    const d = (i / numTicks) * maxDist;
+    const x = toX(d);
+    chartCtx.beginPath();
+    chartCtx.moveTo(x, padT);
+    chartCtx.lineTo(x, padT + plotH);
+    chartCtx.stroke();
+    chartCtx.fillText(`${Math.round(d)} ft`, x, padT + plotH + 15);
+  }
+
+  // Scientific Obstacle Z-Position markers on outbound leg
+  if (state.sceneMode === 'soundroom' && shapes && shapes.length > 0) {
+    shapes.forEach((s) => {
+      const sx = toX(s.z);
+      chartCtx.save();
+      chartCtx.setLineDash([2, 3]);
+      chartCtx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      chartCtx.beginPath();
+      chartCtx.moveTo(sx, padT + 14);
+      chartCtx.lineTo(sx, padT + plotH);
+      chartCtx.stroke();
+      chartCtx.restore();
+    });
+  }
+
+  const midX = toX(state.targetDistFt);
+  chartCtx.save();
+  chartCtx.setLineDash([4, 4]);
+  chartCtx.strokeStyle = '#34d399';
+  chartCtx.lineWidth = 1.2;
+  chartCtx.beginPath();
+  chartCtx.moveTo(midX, padT);
+  chartCtx.lineTo(midX, padT + plotH);
+  chartCtx.stroke();
+  chartCtx.restore();
+
+  chartCtx.fillStyle = '#34d399';
+  chartCtx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+  chartCtx.fillText(`Wall Bounce (${state.targetDistFt} ft)`, midX, padT + 10);
+
+  // Secondary Dashed Trace: Spatial Collision & Scatter Intensity across axial slices
+  const STEPS = 180;
+  chartCtx.save();
+  chartCtx.setLineDash([5, 4]);
+  chartCtx.beginPath();
+  for (let i = 0; i <= STEPS; i++) {
+    const d = (i / STEPS) * maxDist;
+    const physicalZ = d <= state.targetDistFt ? d : (maxDist - d);
+    const sliceIdx = Math.min(NZ - 1, Math.max(0, Math.floor((physicalZ / Math.max(1, state.targetDistFt)) * NZ)));
+
+    let sliceColl = 0;
+    if (state.sceneMode !== 'none') {
+      const start = sliceIdx * NX * NY;
+      const end = Math.min(roomVoxels.length, start + NX * NY);
+      let count = 0;
+      for (let k = start; k < end; k++) {
+        if (!roomVoxels[k].insideShape) {
+          sliceColl += roomVoxels[k].collisionIndex;
+          count++;
+        }
+      }
+      sliceColl = count > 0 ? Math.min(1, (sliceColl / count) * 2.2) : 0;
+    } else {
+      sliceColl = phys.energyAtPathFt(d) * (d > state.targetDistFt * 0.9 ? 0.7 : 0.2);
+    }
+
+    const x = toX(d);
+    const y = toY(sliceColl);
+    if (i === 0) chartCtx.moveTo(x, y);
+    else chartCtx.lineTo(x, y);
+  }
+  chartCtx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+  chartCtx.lineWidth = 1.6;
+  chartCtx.stroke();
+  chartCtx.restore();
+
+  // Background full round-trip energy curve
+  chartCtx.beginPath();
+  for (let i = 0; i <= STEPS; i++) {
+    const d = (i / STEPS) * maxDist;
+    const e = phys.energyAtPathFt(d);
+    const x = toX(d);
+    const y = toY(e);
+    if (i === 0) chartCtx.moveTo(x, y);
+    else chartCtx.lineTo(x, y);
+  }
+  chartCtx.strokeStyle = 'rgba(251, 146, 60, 0.25)';
+  chartCtx.lineWidth = 2;
+  chartCtx.stroke();
+
+  // Active traced energy curve up to current wave position
+  const activeSteps = Math.max(1, Math.round((currentPathFt / maxDist) * STEPS));
+  chartCtx.beginPath();
+  for (let i = 0; i <= activeSteps; i++) {
+    const d = Math.min(currentPathFt, (i / STEPS) * maxDist);
+    const e = phys.energyAtPathFt(d);
+    const x = toX(d);
+    const y = toY(e);
+    if (i === 0) chartCtx.moveTo(x, y);
+    else chartCtx.lineTo(x, y);
+  }
+  chartCtx.strokeStyle = '#ff7a12';
+  chartCtx.lineWidth = 2.8;
+  chartCtx.stroke();
+
+  const leadE = phys.energyAtPathFt(currentPathFt);
+  if (leadE > 0) {
+    const lx = toX(currentPathFt);
+    const ly = toY(leadE);
+    chartCtx.beginPath();
+    chartCtx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+    chartCtx.fillStyle = '#ff9a3c';
+    chartCtx.fill();
+    chartCtx.strokeStyle = '#ffffff';
+    chartCtx.lineWidth = 1.2;
+    chartCtx.stroke();
+  }
+
+  if (state.zeroDotTimer > 0 && state.zeroDotDistFt !== null) {
+    const rx = toX(state.zeroDotDistFt);
+    const ry = toY(0);
+    const alpha = Math.min(1, state.zeroDotTimer / 0.4);
+    const pulseR = 7 + Math.sin((2.0 - state.zeroDotTimer) * 10) * 2.5;
+
+    chartCtx.beginPath();
+    chartCtx.arc(rx, ry, pulseR, 0, Math.PI * 2);
+    chartCtx.fillStyle = `rgba(239, 68, 68, ${0.32 * alpha})`;
+    chartCtx.fill();
+
+    chartCtx.beginPath();
+    chartCtx.arc(rx, ry, 5.2, 0, Math.PI * 2);
+    chartCtx.fillStyle = `rgba(239, 68, 68, ${alpha})`;
+    chartCtx.fill();
+    chartCtx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+    chartCtx.lineWidth = 1.4;
+    chartCtx.stroke();
+
+    chartCtx.fillStyle = `rgba(248, 113, 113, ${alpha})`;
+    chartCtx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    chartCtx.textAlign = rx > padL + plotW - 70 ? 'right' : 'left';
+    const labelX = rx > padL + plotW - 70 ? rx - 8 : rx + 8;
+    chartCtx.fillText(`0% Energy @ ${state.zeroDotDistFt.toFixed(0)} ft`, labelX, ry - 9);
+  }
+}
+
+updateLegendForColorMap();
+updateUI();
+resizeCanvases();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

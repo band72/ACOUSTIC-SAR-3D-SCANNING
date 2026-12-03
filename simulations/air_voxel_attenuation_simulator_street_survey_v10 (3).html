@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Air Voxel Attenuation Simulator — Street Survey v10 (4K Optical Fusion)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
+    body { background: #070d19; color: #e2e8f0; display: flex; height: 100vh; overflow: hidden; }
+    
+    /* Sidebar */
+    .sidebar { width: 410px; background: #0b1324; border-right: 1px solid #1e293b; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 13px; flex-shrink: 0; }
+    .sidebar::-webkit-scrollbar { width: 6px; }
+    .sidebar::-webkit-scrollbar-track { background: #070d19; }
+    .sidebar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+
+    .header h1 { font-size: 15px; font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; align-items: center; }
+    .badge-v { background: linear-gradient(135deg, #0284c7, #059669); color: #fff; font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 700; letter-spacing: 0.3px; }
+    .sub { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+
+    /* Top Readout Grid */
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .metric-box { background: #0f172a; border: 1px solid #1e293b; padding: 7px 9px; border-radius: 6px; }
+    .metric-label { font-size: 9.5px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-val { font-size: 13px; font-weight: 700; color: #f1f5f9; margin-top: 2px; }
+
+    /* Sections */
+    .section-title { font-size: 10.5px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 7px; border-bottom: 1px solid #1e293b; padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    button { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    button:hover { background: #334155; color: #fff; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.street-btn { grid-column: span 2; background: #0f2942; border-color: #38bdf8; color: #38bdf8; }
+    button.street-btn.active { background: #0284c7; color: #fff; }
+    button.sweep-btn { width: 100%; background: #064e3b; border-color: #10b981; color: #6ee7b7; padding: 8px; font-size: 11.5px; }
+    button.sweep-btn:hover { background: #047857; color: #fff; }
+    button.sweep-btn.running { background: #991b1b; border-color: #ef4444; color: #fecaca; }
+    button.opt-btn { width: 100%; margin-top: 7px; background: linear-gradient(135deg, #065f46, #0369a1); border-color: #34d399; color: #ecfdf5; padding: 7px 8px; font-size: 11px; letter-spacing: 0.2px; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2); }
+    button.opt-btn:hover { background: linear-gradient(135deg, #047857, #0284c7); border-color: #6ee7b7; color: #fff; }
+
+    /* 4K Camera Resolution Selector */
+    .cam-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 8px; }
+    .cam-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; font-size: 10.5px; }
+    .cam-btn span { font-size: 9.5px; color: #38bdf8; font-weight: 700; }
+    .cam-btn.active { background: #0369a1; border-color: #38bdf8; color: #fff; }
+    .cam-btn.active span { color: #bae6fd; }
+
+    .select-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 11px; }
+    select { background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 5px; padding: 5px 7px; font-size: 11px; outline: none; cursor: pointer; flex: 1; }
+    select:focus { border-color: #38bdf8; }
+
+    /* Tolerance Selector */
+    .tol-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 6px; }
+    .tol-btn { padding: 5px; font-size: 10.5px; }
+    .tol-btn.active { background: #059669; border-color: #34d399; color: #fff; }
+
+    /* Material Pills */
+    .mat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .mat-btn { text-align: left; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; padding: 5px 7px; }
+    .mat-btn span { color: #38bdf8; font-weight: 700; }
+    .mat-btn.active { background: #1e3a5f; border-color: #38bdf8; color: #fff; }
+
+    /* Sliders & Toggles */
+    .control { margin-bottom: 8px; }
+    .control-header { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
+    .control-val { color: #38bdf8; font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+    .toggle-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #cbd5e1; margin-top: 4px; cursor: pointer; }
+    input[type="checkbox"] { accent-color: #38bdf8; cursor: pointer; }
+
+    /* Cross-Section Chart */
+    .chart-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; padding: 8px; }
+    #areaChart { width: 100%; height: 145px; display: block; }
+
+    /* Survey Logger Table */
+    .log-actions { display: flex; gap: 6px; margin-bottom: 6px; }
+    .btn-log { flex: 1; background: #0f2942; border-color: #38bdf8; color: #38bdf8; }
+    .btn-csv { flex: 1; background: #064e3b; border-color: #10b981; color: #6ee7b7; }
+    .btn-clear { background: #3f151d; border-color: #ef4444; color: #fca5a5; padding: 6px 8px; }
+    .table-wrap { max-height: 165px; overflow-y: auto; border: 1px solid #1e293b; border-radius: 5px; background: #0f172a; }
+    table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+    th, td { padding: 5px 5px; text-align: left; border-bottom: 1px solid #1e293b; white-space: nowrap; }
+    th { background: #1e293b; color: #94a3b8; position: sticky; top: 0; }
+    .pass-tag { color: #10b981; font-weight: 700; }
+    .fail-tag { color: #ef4444; font-weight: 700; }
+
+    /* Main Viewport */
+    .viewport { flex: 1; position: relative; display: flex; flex-direction: column; min-width: 0; }
+    canvas#simCanvas { flex: 1; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    /* Survey Grade HUD Banner */
+    .hud-top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 12px; }
+    .legend { background: rgba(15, 23, 42, 0.92); border: 1px solid #1e293b; padding: 9px 13px; border-radius: 8px; font-size: 11px; line-height: 1.55; backdrop-filter: blur(6px); }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+    .survey-card { background: rgba(15, 23, 42, 0.95); border: 2px solid #ef4444; padding: 11px 14px; border-radius: 8px; width: 375px; box-shadow: 0 10px 25px rgba(0,0,0,0.55); backdrop-filter: blur(6px); }
+    .survey-card.grade-pass { border-color: #10b981; }
+    .survey-status { font-size: 12.5px; font-weight: 800; letter-spacing: 0.3px; margin-bottom: 5px; }
+    .survey-list { font-size: 10.5px; color: #cbd5e1; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+
+    /* View Controls Bottom Left */
+    .view-bar { position: absolute; bottom: 16px; left: 16px; background: rgba(15, 23, 42, 0.92); border: 1px solid #334155; padding: 8px 12px; border-radius: 8px; display: flex; align-items: center; gap: 10px; font-size: 11px; backdrop-filter: blur(6px); }
+
+    /* Probe Card */
+    .probe-card { position: absolute; bottom: 16px; right: 16px; background: rgba(15, 23, 42, 0.94); border: 1px solid #334155; padding: 11px; border-radius: 8px; width: 345px; font-size: 11px; backdrop-filter: blur(6px); }
+    .probe-title { font-weight: 700; color: #f8fafc; margin-bottom: 7px; display: flex; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 4px; }
+    .probe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    /* Custom Notification Banner (Replaces alert) */
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid #38bdf8; color: #f8fafc; padding: 8px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.25s; box-shadow: 0 8px 20px rgba(0,0,0,0.6); }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 960px) {
+      body { flex-direction: column; height: auto; overflow-y: auto; }
+      .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #1e293b; }
+      .viewport { height: 75vh; }
+      .hud-top { flex-direction: column; }
+      .survey-card, .probe-card { width: calc(100% - 28px); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="header">
+    <h1>Air Voxel Simulator <span class="badge-v">v10 • 4K Fusion</span></h1>
+    <div class="sub">ISO 9613-1 + 4K UHD Photogrammetric Kalman Sensor Fusion</div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric-box">
+      <div class="metric-label">Survey Limit (Slant)</div>
+      <div class="metric-val" id="m-limit" style="color:#10b981;">±52.4 ft</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-label">4K Optical GSD</div>
+      <div class="metric-val" id="m-gsd" style="color:#38bdf8;">3.12 mm/px</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-label">ISO 9613-1 Atten</div>
+      <div class="metric-val" id="m-atten">1.38 dB/m</div>
+    </div>
+    <div class="metric-box">
+      <div class="metric-label">Fused 3D RMSE</div>
+      <div class="metric-val" id="m-rmse" style="color:#10b981;">±0.58 cm</div>
+    </div>
+  </div>
+
+  <!-- 4K OPTICAL CAMERA & SENSOR FUSION SECTION -->
+  <div>
+    <div class="section-title">
+      <span>4K Optical Camera & Sensor Fusion</span>
+      <span id="fusion-badge" style="color:#38bdf8; font-size:9.5px;">4K UHD KALMAN</span>
+    </div>
+    <div class="cam-grid">
+      <button class="cam-btn" id="cam-0" onclick="setCameraRes(0)">Off (Acoustic) <span>No Cam</span></button>
+      <button class="cam-btn" id="cam-1920" onclick="setCameraRes(1920)">1080p FHD <span>2.1 MP</span></button>
+      <button class="cam-btn" id="cam-2560" onclick="setCameraRes(2560)">2K QHD <span>3.7 MP</span></button>
+      <button class="cam-btn active" id="cam-3840" onclick="setCameraRes(3840)">4K UHD <span>8.3 MP</span></button>
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Camera Horizontal FOV (HFOV)</span><span class="control-val" id="v-hfov">65°</span></div>
+      <input type="range" id="s-hfov" min="45" max="110" step="1" value="65" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Sub-Pixel SfM Edge Matching</span><span class="control-val" id="v-subpx">0.15 px</span></div>
+      <input type="range" id="s-subpx" min="0.10" max="1.00" step="0.05" value="0.15" oninput="updateSim()">
+    </div>
+    <div class="select-row">
+      <span style="color:#cbd5e1;">Lighting / Visibility:</span>
+      <select id="sel-lighting" onchange="updateSim()">
+        <option value="daylight" selected>Clear Daylight (1.0×)</option>
+        <option value="overcast">Overcast / Shade (1.15×)</option>
+        <option value="dusk">Low-Light / Dusk (2.4×)</option>
+        <option value="fog">Dense Fog / Smoke (6.8×)</option>
+      </select>
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-pixel-grid" checked onchange="updateSim()">
+      <span>Show 4K Optical FOV Frustum & GSD Pixel Grid</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">
+      <span>Environment Presets</span>
+      <span id="preset-badge" style="color:#38bdf8; font-size:9.5px;">STREET SURVEY</span>
+    </div>
+    <div class="preset-grid">
+      <button class="street-btn active" id="btn-street" onclick="applyPreset('street')">🛣️ Street Survey (Houses + Ditches + Driveways)</button>
+      <button id="btn-room" onclick="applyPreset('room')">Sound Room</button>
+      <button id="btn-forest" onclick="applyPreset('forest')">Small Forest</button>
+      <button id="btn-lab" onclick="applyPreset('lab')">Clear Lab (20°C)</button>
+      <button id="btn-smoke" onclick="applyPreset('smoke')">Hot Smoke Plume</button>
+    </div>
+    <button class="opt-btn" id="btn-optimize" onclick="optimizeActivePreset()">⚡ Optimize Current Preset for Survey Grade</button>
+  </div>
+
+  <div>
+    <div class="section-title">Survey Accuracy Tolerance & Beam Mode</div>
+    <div class="tol-grid" style="grid-template-columns: 1fr 1fr;">
+      <button class="tol-btn" id="tol-0.5" onclick="setTolerance(0.5)">Survey 4K (±0.5 cm)</button>
+      <button class="tol-btn" id="tol-1" onclick="setTolerance(1.0)">Strict (±1.0 cm)</button>
+      <button class="tol-btn active" id="tol-2" onclick="setTolerance(2.0)">Standard (±2.0 cm)</button>
+      <button class="tol-btn" id="tol-5" onclick="setTolerance(5.0)">Mapping (±5.0 cm)</button>
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-aniso" checked onchange="toggleAnisotropic()">
+      <span>Anisotropic Elliptical Fan Beam (Azimuth × Elevation)</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">Wave Cross-Section A(d) & Survey Limit</div>
+    <div class="chart-box">
+      <canvas id="areaChart"></canvas>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Automated Corridor Scanner</div>
+    <button class="sweep-btn" id="btn-sweep" onclick="toggleSweep()">▶ Run Full-Street Sweep & Auto-Log</button>
+    <div class="control" style="margin-top:8px;">
+      <div class="control-header"><span>Sweep Speed</span><span class="control-val" id="v-speed">1.0x</span></div>
+      <input type="range" id="s-speed" min="0.4" max="3.0" step="0.2" value="1.0" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Station Logging Interval</span><span class="control-val" id="v-step">5 ft</span></div>
+      <input type="range" id="s-step" min="2" max="15" step="1" value="5" oninput="updateSim()">
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Surface Material Reflectivity</div>
+    <div class="mat-grid">
+      <button class="mat-btn active" id="mat-brick" onclick="setMaterial('Brick / Concrete', 78)">Brick / Concrete <span>78%</span></button>
+      <button class="mat-btn" id="mat-siding" onclick="setMaterial('Vinyl Siding', 62)">Vinyl Siding <span>62%</span></button>
+      <button class="mat-btn" id="mat-asphalt" onclick="setMaterial('Dry Asphalt', 48)">Dry Asphalt <span>48%</span></button>
+      <button class="mat-btn" id="mat-wet" onclick="setMaterial('Wet Asphalt', 85)">Wet Asphalt <span>85%</span></button>
+      <button class="mat-btn" id="mat-grass" onclick="setMaterial('Grass Ditch', 22)">Grass Ditch <span>22%</span></button>
+      <button class="mat-btn" id="mat-water" onclick="setMaterial('Ditch Water', 90)">Ditch Water <span>90%</span></button>
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-auto-mat" checked>
+      <span>Auto-detect surface & snap elevation on click</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">Street, Ditch & Occlusion Geometry</div>
+    <div class="control">
+      <div class="control-header"><span>Corridor Width (House-to-House)</span><span class="control-val" id="v-width">80 ft</span></div>
+      <input type="range" id="s-width" min="40" max="150" value="80" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Drainage Ditch Depth</span><span class="control-val" id="v-ditch">2.5 ft</span></div>
+      <input type="range" id="s-ditch" min="0.5" max="6.0" step="0.5" value="2.5" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Ditch Water Level (Occlusion)</span><span class="control-val" id="v-water">0.0 ft</span></div>
+      <input type="range" id="s-water" min="0.0" max="5.0" step="0.2" value="0.0" oninput="updateSim()">
+    </div>
+    <label class="toggle-row">
+      <input type="checkbox" id="chk-echo" checked onchange="updateSim()">
+      <span>Simulate Multi-Bounce Wall/Ditch Echoes</span>
+    </label>
+  </div>
+
+  <div>
+    <div class="section-title">Acoustic Beam & ISO 9613-1 Physics</div>
+    <div class="control">
+      <div class="control-header"><span>Target Acoustic Reflectivity</span><span class="control-val" id="v-refl">78%</span></div>
+      <input type="range" id="s-refl" min="5" max="95" value="78" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span id="lbl-az">Horizontal Azimuth Angle (θ_H)</span><span class="control-val" id="v-az">1.5°</span></div>
+      <input type="range" id="s-az" min="0.5" max="25" step="0.5" value="1.5" oninput="updateSim()">
+    </div>
+    <div class="control" id="ctrl-el">
+      <div class="control-header"><span>Vertical Elevation Angle (θ_V)</span><span class="control-val" id="v-el">5.0°</span></div>
+      <input type="range" id="s-el" min="0.5" max="25" step="0.5" value="5.0" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Chirp Carrier Frequency</span><span class="control-val" id="v-freq">45 kHz</span></div>
+      <input type="range" id="s-freq" min="10" max="80" value="45" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Ambient Temperature</span><span class="control-val" id="v-temp">20°C</span></div>
+      <input type="range" id="s-temp" min="-5" max="40" value="20" oninput="updateSim()">
+    </div>
+    <div class="control">
+      <div class="control-header"><span>Relative Humidity (ISO 9613-1)</span><span class="control-val" id="v-rh">50%</span></div>
+      <input type="range" id="s-rh" min="10" max="95" step="5" value="50" oninput="updateSim()">
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">Survey Point Logger & Export (<span id="log-count">0</span>)</div>
+    <div class="log-actions">
+      <button class="btn-log" onclick="logCurrentPoint()">➕ Log Probe</button>
+      <button class="btn-csv" onclick="exportCSV()">📥 Export CSV</button>
+      <button class="btn-clear" onclick="clearLogs()">✖</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Feature</th><th>Slant</th><th>Res/GSD</th><th>Ac/Op</th><th>RMSE</th><th>Grade</th></tr>
+        </thead>
+        <tbody id="log-tbody">
+          <tr><td colspan="7" style="color:#64748b; text-align:center;">Click map or Run Sweep to log points</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="viewport">
+  <canvas id="simCanvas"></canvas>
+
+  <div class="hud-top">
+    <div class="legend">
+      <div><span class="dot" style="background:#10b981"></span><strong>Green Dashed:</strong> Max Survey-Grade Range (±<span id="leg-tol">2.0</span> cm)</div>
+      <div><span class="dot" style="background:#f59e0b"></span><strong>Amber Cone:</strong> Anisotropic Acoustic Wavefront (ToF Depth)</div>
+      <div><span class="dot" style="background:#38bdf8"></span><strong>Cyan Frustum & Grid:</strong> 4K Optical FOV & GSD Pixel Sampling</div>
+      <div><span class="dot" style="background:#a855f7"></span><strong>Purple Dashed:</strong> Multi-Bounce Wall/Ditch Reflections</div>
+    </div>
+
+    <div class="survey-card grade-pass" id="survey-card">
+      <div class="survey-status" id="survey-status" style="color:#10b981;">✅ SURVEY-GRADE LOCK (±0.58 cm)</div>
+      <ul class="survey-list" id="survey-criteria"></ul>
+    </div>
+  </div>
+
+  <div class="view-bar">
+    <button class="active" id="view-2d" onclick="setViewMode('2d')">2D Cross-Section</button>
+    <button id="view-3d" onclick="setViewMode('3d')">3D Isometric Corridor</button>
+    <span style="color:#94a3b8;">Yaw:</span>
+    <input type="range" id="s-yaw" min="-45" max="45" value="22" style="width:90px;">
+  </div>
+
+  <div class="probe-card">
+    <div class="probe-title">
+      <span>4K + Acoustic Voxel Probe</span>
+      <span id="probe-zone" style="color:#38bdf8;">Right House Facade</span>
+    </div>
+    <div class="probe-grid">
+      <div><span style="color:#64748b">SLANT RANGE / OFFSET:</span><br><strong id="p-pos">34.2 ft (+34.0 ft)</strong></div>
+      <div><span style="color:#64748b">4K PIXEL COVERAGE:</span><br><strong id="p-px" style="color:#38bdf8;">102 × 341 px (3.1 mm)</strong></div>
+      <div><span style="color:#64748b">ACOUSTIC VS 4K OPT:</span><br><strong id="p-split">±1.42 cm / ±0.06 cm</strong></div>
+      <div><span style="color:#64748b">FUSED 3D RMSE:</span><br><strong id="p-err" style="color:#10b981;">±0.58 cm</strong></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastMsg"></div>
+
+<script>
+  const canvas = document.getElementById('simCanvas');
+  const ctx = canvas.getContext('2d');
+  const chartCanvas = document.getElementById('areaChart');
+  const chartCtx = chartCanvas.getContext('2d');
+
+  // State variables
+  let probeNormX = 0.79;
+  let probeNormY = 0.56;
+  let pulsePhase = 0;
+  let viewMode = '2d';
+  let currentMaterial = 'Brick / Concrete';
+  let loggedPoints = [];
+  let maxSurveyLimitFt = 52.4;
+  let toleranceCm = 2.0;
+  let isAnisotropic = true;
+  let cameraResW = 3840; // 0 = Off, 1920 = 1080p, 2560 = 2K, 3840 = 4K UHD
+  let activePresetKey = 'street';
+
+  // Sweep variables
+  let isSweeping = false;
+  let sweepProgress = 0;
+  let lastLoggedStationFt = null;
+
+  const SENSOR_NORM_X = 0.42;
+  const SENSOR_HEIGHT_FT = 5.5; // Tripod height above road crown
+
+  const presets = {
+    street: { width: 80, ditch: 2.5, water: 0.0, refl: 78, az: 1.5, el: 5.0, freq: 45, temp: 20, rh: 50, mat: 'Brick / Concrete', cam: 3840, light: 'daylight' },
+    room:   { width: 50, ditch: 0.5, water: 0.0, refl: 32, az: 6.0, el: 6.0, freq: 20, temp: 21, rh: 45, mat: 'Vinyl Siding', cam: 3840, light: 'overcast' },
+    forest: { width: 110, ditch: 3.0, water: 0.5, refl: 22, az: 12.0, el: 12.0, freq: 25, temp: 18, rh: 75, mat: 'Grass Ditch', cam: 2560, light: 'overcast' },
+    lab:    { width: 45, ditch: 0.5, water: 0.0, refl: 85, az: 1.5, el: 2.0, freq: 55, temp: 20, rh: 40, mat: 'Brick / Concrete', cam: 3840, light: 'daylight' },
+    smoke:  { width: 70, ditch: 2.0, water: 0.0, refl: 25, az: 8.0, el: 8.0, freq: 30, temp: 38, rh: 85, mat: 'Dry Asphalt', cam: 3840, light: 'fog' }
+  };
+
+  // Environment-aware survey-grade calibration profiles (keeps ambient environment physics intact while tuning sensors)
+  const presetOptimizations = {
+    street: {
+      label: 'Street Survey',
+      cam: 3840, hfov: 58, subpx: 0.12, az: 1.0, el: 2.5, freq: 52, water: 0.0,
+      note: '4K UHD + Narrow 58° HFOV + 1.0° Azimuth for full 80 ft house-to-house lock'
+    },
+    room: {
+      label: 'Sound Room',
+      cam: 3840, hfov: 65, subpx: 0.15, az: 1.5, el: 2.5, freq: 58, water: 0.0,
+      note: '4K UHD + 58 kHz high-res chirp + tight 1.5° beam to suppress indoor multipath'
+    },
+    forest: {
+      label: 'Small Forest',
+      cam: 3840, hfov: 52, subpx: 0.15, az: 1.5, el: 3.0, freq: 28, water: 0.0,
+      note: '4K UHD + 52° telephoto HFOV + 28 kHz low-attenuation penetration across 110 ft canopy'
+    },
+    lab: {
+      label: 'Clear Lab (20°C)',
+      cam: 3840, hfov: 50, subpx: 0.10, az: 0.5, el: 1.0, freq: 72, water: 0.0,
+      note: '4K UHD + 0.10 px sub-pixel SfM + 72 kHz sub-millimeter acoustic reference calibration'
+    },
+    smoke: {
+      label: 'Hot Smoke Plume',
+      cam: 3840, hfov: 55, subpx: 0.15, az: 1.0, el: 2.0, freq: 24, water: 0.0,
+      note: '24 kHz low-frequency plume penetration + 1.0° tight acoustic beam (compensates for fog optical loss)'
+    }
+  };
+
+  function showToast(msg) {
+    const t = document.getElementById('toastMsg');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function setCameraRes(resW) {
+    cameraResW = resW;
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('cam-' + resW).classList.add('active');
+    const badge = document.getElementById('fusion-badge');
+    if (resW === 0) {
+      badge.textContent = 'ACOUSTIC ONLY';
+      badge.style.color = '#f59e0b';
+    } else {
+      const label = resW === 3840 ? '4K UHD KALMAN' : (resW === 2560 ? '2K QHD KALMAN' : '1080p KALMAN');
+      badge.textContent = label;
+      badge.style.color = '#38bdf8';
+    }
+    updateSim();
+  }
+
+  function setTolerance(cm) {
+    toleranceCm = cm;
+    document.querySelectorAll('.tol-btn').forEach(b => b.classList.remove('active'));
+    const btnId = cm === 0.5 ? 'tol-0.5' : 'tol-' + Math.round(cm);
+    const el = document.getElementById(btnId);
+    if (el) el.classList.add('active');
+    document.getElementById('leg-tol').textContent = cm.toFixed(1);
+    updateSim();
+  }
+
+  function toggleAnisotropic() {
+    isAnisotropic = document.getElementById('chk-aniso').checked;
+    document.getElementById('ctrl-el').style.display = isAnisotropic ? 'block' : 'none';
+    document.getElementById('lbl-az').textContent = isAnisotropic ? 'Horizontal Azimuth Angle (θ_H)' : 'Conical Beam Angle (θ)';
+    updateSim();
+  }
+
+  function applyPreset(key) {
+    activePresetKey = key;
+    document.querySelectorAll('.preset-grid button').forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-' + key).classList.add('active');
+    const p = presets[key];
+    const optMeta = presetOptimizations[key];
+    if (optMeta) {
+      document.getElementById('preset-badge').textContent = optMeta.label.toUpperCase();
+    }
+    document.getElementById('s-width').value = p.width;
+    document.getElementById('s-ditch').value = p.ditch;
+    document.getElementById('s-water').value = p.water;
+    document.getElementById('s-refl').value = p.refl;
+    document.getElementById('s-az').value = p.az;
+    document.getElementById('s-el').value = p.el;
+    document.getElementById('s-freq').value = p.freq;
+    document.getElementById('s-temp').value = p.temp;
+    document.getElementById('s-rh').value = p.rh;
+    document.getElementById('sel-lighting').value = p.light;
+    currentMaterial = p.mat;
+    setMaterial(p.mat, p.refl, true);
+    setCameraRes(p.cam);
+  }
+
+  function optimizeActivePreset() {
+    const opt = presetOptimizations[activePresetKey] || presetOptimizations.street;
+
+    // Ensure anisotropic elliptical beam mode is enabled for optimal horizontal precision
+    const anisoChk = document.getElementById('chk-aniso');
+    if (!anisoChk.checked) {
+      anisoChk.checked = true;
+      toggleAnisotropic();
+    }
+
+    // Apply calibrated survey-grade sensor parameters while preserving ambient temperature/humidity/corridor width
+    document.getElementById('s-hfov').value = opt.hfov;
+    document.getElementById('s-subpx').value = opt.subpx;
+    document.getElementById('s-az').value = opt.az;
+    document.getElementById('s-el').value = opt.el;
+    document.getElementById('s-freq').value = opt.freq;
+    document.getElementById('s-water').value = opt.water;
+
+    setCameraRes(opt.cam);
+    showToast(`Optimized ${opt.label}: ${opt.note}`);
+  }
+
+  function setMaterial(name, reflVal, skipUpdate = false) {
+    currentMaterial = name;
+    document.getElementById('s-refl').value = reflVal;
+    document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
+    const mapId = {
+      'Brick / Concrete': 'mat-brick',
+      'Vinyl Siding': 'mat-siding',
+      'Dry Asphalt': 'mat-asphalt',
+      'Wet Asphalt': 'mat-wet',
+      'Grass Ditch': 'mat-grass',
+      'Ditch Water': 'mat-water'
+    };
+    if (mapId[name]) document.getElementById(mapId[name]).classList.add('active');
+    if (!skipUpdate) updateSim();
+  }
+
+  function setViewMode(mode) {
+    viewMode = mode;
+    document.getElementById('view-2d').classList.toggle('active', mode === '2d');
+    document.getElementById('view-3d').classList.toggle('active', mode === '3d');
+  }
+
+  function toggleSweep() {
+    if (isSweeping) {
+      isSweeping = false;
+      const btn = document.getElementById('btn-sweep');
+      btn.textContent = '▶ Run Full-Street Sweep & Auto-Log';
+      btn.classList.remove('running');
+      return;
+    }
+    clearLogs();
+    isSweeping = true;
+    sweepProgress = 0;
+    lastLoggedStationFt = null;
+    const btn = document.getElementById('btn-sweep');
+    btn.textContent = '⏹ Stop Automated Sweep';
+    btn.classList.add('running');
+  }
+
+  // Unified street cross-section polyline vertices (normalized X, elevation offset relative to groundY in ft/px)
+  function getCorridorVertices(w, h, groundY, ditchPx) {
+    return [
+      { nx: 0.08, x: w * 0.08, y: groundY - 120, zone: 'Left House Roof' },
+      { nx: 0.15, x: w * 0.15, y: groundY - 120, zone: 'Left House Facade' },
+      { nx: 0.15, x: w * 0.15, y: groundY,       zone: 'Left House Base' },
+      { nx: 0.21, x: w * 0.21, y: groundY,       zone: 'Left Ditch Shoulder' },
+      { nx: 0.25, x: w * 0.25, y: groundY + ditchPx, zone: 'Left Drainage Ditch' },
+      { nx: 0.30, x: w * 0.30, y: groundY,       zone: 'Left Road Edge' },
+      { nx: 0.42, x: w * 0.42, y: groundY - 6,   zone: 'Crowned Asphalt Road' },
+      { nx: 0.54, x: w * 0.54, y: groundY,       zone: 'Right Road Edge' },
+      { nx: 0.58, x: w * 0.58, y: groundY + ditchPx, zone: 'Right Drainage Ditch' },
+      { nx: 0.63, x: w * 0.63, y: groundY,       zone: 'Driveway Apron Start' },
+      { nx: 0.79, x: w * 0.79, y: groundY - 9,   zone: 'Concrete Driveway Apron' },
+      { nx: 0.79, x: w * 0.79, y: groundY - 130, zone: 'Right House Facade' },
+      { nx: 0.85, x: w * 0.85, y: groundY - 165, zone: 'Right House Peak' },
+      { nx: 0.91, x: w * 0.91, y: groundY - 130, zone: 'Right House Eave' }
+    ];
+  }
+
+  // Exact surface point lookup along the street cross-section linework (including vertical walls)
+  function getSurfacePointAtNormX(nx, w, h, groundY, ditchPx, wallProgress = null) {
+    const verts = getCorridorVertices(w, h, groundY, ditchPx);
+    // Handle vertical left wall descent (nx === 0.15)
+    if (nx <= 0.15) {
+      const yTop = groundY - 120;
+      const yBot = groundY;
+      const y = wallProgress !== null ? yTop + (yBot - yTop) * wallProgress : yBot - 45;
+      return { x: w * 0.15, y, normX: 0.15, normY: y / h };
+    }
+    // Handle vertical right house facade ascent (nx >= 0.79)
+    if (nx >= 0.79) {
+      const yBot = groundY - 9;
+      const yTop = groundY - 130;
+      const y = wallProgress !== null ? yBot + (yTop - yBot) * wallProgress : yBot - 55;
+      return { x: w * 0.79, y, normX: 0.79, normY: y / h };
+    }
+
+    // Piecewise linear interpolation along ground/ditch/road/driveway segments (indices 2..10)
+    for (let i = 2; i < 10; i++) {
+      const p0 = verts[i];
+      const p1 = verts[i + 1];
+      if (nx >= p0.nx && nx <= p1.nx) {
+        const span = p1.nx - p0.nx;
+        const t = span > 0 ? (nx - p0.nx) / span : 0;
+        const x = p0.x + (p1.x - p0.x) * t;
+        const y = p0.y + (p1.y - p0.y) * t;
+        return { x, y, normX: nx, normY: y / h };
+      }
+    }
+    return { x: w * nx, y: groundY, normX: nx, normY: groundY / h };
+  }
+
+  // Evaluate continuous sweep parameter s in [0, 1] tracing the entire street profile polyline from Left House Eave down wall, across street/ditches/driveway, and up Right House Facade
+  function evaluateSweepTrajectory(s, w, h, groundY, ditchPx) {
+    const clampedS = Math.max(0, Math.min(1, s));
+    // Segment 1 [0.00 -> 0.14]: Descend Left House Wall (nx = 0.15, from eaves to ground)
+    if (clampedS <= 0.14) {
+      const tWall = clampedS / 0.14;
+      return getSurfacePointAtNormX(0.15, w, h, groundY, ditchPx, tWall);
+    }
+    // Segment 2 [0.14 -> 0.86]: Traverse horizontal profile across Left Ditch -> Road -> Right Ditch -> Driveway (nx: 0.15 -> 0.79)
+    if (clampedS <= 0.86) {
+      const tHoriz = (clampedS - 0.14) / 0.72;
+      const nx = 0.15 + tHoriz * (0.79 - 0.15);
+      return getSurfacePointAtNormX(nx, w, h, groundY, ditchPx, null);
+    }
+    // Segment 3 [0.86 -> 1.00]: Ascend Right House Facade (nx = 0.79, from driveway apron up to roof eave)
+    const tRightWall = (clampedS - 0.86) / 0.14;
+    return getSurfacePointAtNormX(0.79, w, h, groundY, ditchPx, tRightWall);
+  }
+
+  // Dynamic corridor geometry mapping (normalized X -> physical surface elevation & classification)
+  function getSurfaceProfileAtNormX(nx, ditchDepth, waterLevel) {
+    // Corridor spans nx from 0.15 (Left House) to 0.79 (Right House), total span = 0.64
+    if (nx <= 0.152) {
+      return { feature: 'Left House Facade', mat: 'Vinyl Siding', refl: 62, inDitch: false, surfaceElevFt: 4.5 };
+    }
+    if (nx > 0.152 && nx <= 0.30) {
+      // V-shaped ditch centered at nx = 0.25
+      const t = nx <= 0.25
+        ? Math.max(0, (nx - 0.21) / 0.04)
+        : Math.max(0, (0.30 - nx) / 0.05);
+      const elev = -ditchDepth * t;
+      const submerged = waterLevel > 0.15 && (elev + ditchDepth) < waterLevel;
+      return submerged
+        ? { feature: 'Left Ditch (Submerged)', mat: 'Ditch Water', refl: 90, inDitch: true, surfaceElevFt: elev }
+        : { feature: 'Left Drainage Ditch', mat: 'Grass Ditch', refl: 22, inDitch: true, surfaceElevFt: elev };
+    }
+    if (nx > 0.30 && nx <= 0.54) {
+      // Crowned asphalt road peaking at nx = 0.42 (+0.35 ft crown)
+      const crown = 0.35 * (1 - Math.abs(nx - 0.42) / 0.12);
+      return { feature: 'Crowned Asphalt Road', mat: 'Dry Asphalt', refl: 48, inDitch: false, surfaceElevFt: Math.max(0, crown) };
+    }
+    if (nx > 0.54 && nx <= 0.63) {
+      // Right ditch centered at nx = 0.58
+      const t = nx <= 0.58
+        ? Math.max(0, (nx - 0.54) / 0.04)
+        : Math.max(0, (0.63 - nx) / 0.05);
+      const elev = -ditchDepth * t;
+      const submerged = waterLevel > 0.15 && (elev + ditchDepth) < waterLevel;
+      return submerged
+        ? { feature: 'Right Ditch (Submerged)', mat: 'Ditch Water', refl: 90, inDitch: true, surfaceElevFt: elev }
+        : { feature: 'Right Drainage Ditch', mat: 'Grass Ditch', refl: 22, inDitch: true, surfaceElevFt: elev };
+    }
+    if (nx > 0.63 && nx < 0.788) {
+      // Concrete driveway sloping up gently toward right house (+0.5 ft)
+      const slope = ((nx - 0.63) / 0.158) * 0.6;
+      return { feature: 'Concrete Driveway Apron', mat: 'Brick / Concrete', refl: 78, inDitch: false, surfaceElevFt: slope };
+    }
+    return { feature: 'Right House Facade', mat: 'Brick / Concrete', refl: 78, inDitch: false, surfaceElevFt: 5.0 };
+  }
+
+  canvas.addEventListener('click', (e) => {
+    if (isSweeping) return;
+    const rect = canvas.getBoundingClientRect();
+    const clickNx = Math.max(0.15, Math.min(0.79, (e.clientX - rect.left) / rect.width));
+    const clickNy = Math.max(0.22, Math.min(0.84, (e.clientY - rect.top) / rect.height));
+
+    const ditchDepth = parseFloat(document.getElementById('s-ditch').value);
+    const waterLevel = parseFloat(document.getElementById('s-water').value);
+    const widthFt = parseFloat(document.getElementById('s-width').value);
+    const info = getSurfaceProfileAtNormX(clickNx, ditchDepth, waterLevel);
+
+    probeNormX = clickNx;
+    probeNormY = clickNy;
+
+    if (document.getElementById('chk-auto-mat').checked) {
+      setMaterial(info.mat, info.refl, true);
+      // Snap probe directly onto the physical street/ditch/wall linework
+      const groundY = rect.height * 0.72;
+      const pxPerFt = (rect.width * 0.64) / widthFt;
+      const ditchPx = Math.min(90, ditchDepth * Math.max(7, pxPerFt * 1.1));
+      if (clickNx <= 0.155) {
+        probeNormX = 0.15;
+        probeNormY = Math.max((groundY - 120) / rect.height, Math.min(groundY / rect.height, clickNy));
+      } else if (clickNx >= 0.785) {
+        probeNormX = 0.79;
+        probeNormY = Math.max((groundY - 130) / rect.height, Math.min((groundY - 9) / rect.height, clickNy));
+      } else {
+        const surfPt = getSurfacePointAtNormX(clickNx, rect.width, rect.height, groundY, ditchPx, null);
+        probeNormX = surfPt.normX;
+        probeNormY = surfPt.normY;
+      }
+    }
+    updateSim();
+  });
+
+  // ISO 9613-1 Atmospheric Absorption Approximation (dB/m) as a function of f (kHz), T (°C), RH (%)
+  function computeIso9613Attenuation(freqKhz, tempC, rhPct) {
+    const f = freqKhz;
+    const T_rel = (tempC + 273.15) / 293.15;
+    const rhFactor = 1.0 + 0.35 * Math.exp(-Math.pow((rhPct - 35) / 28, 2));
+    const tempFactor = Math.pow(T_rel, -1.2);
+    const alpha = 0.0085 * Math.pow(f, 1.38) * rhFactor * tempFactor;
+    return Math.max(0.05, alpha);
+  }
+
+  function computeEllipticalArea(distFt, azDeg, elDeg) {
+    const a = distFt * Math.tan((azDeg * Math.PI) / 180 / 2);
+    const b = distFt * Math.tan((elDeg * Math.PI) / 180 / 2);
+    return { area: Math.PI * a * b, wFt: 2 * a, hFt: 2 * b };
+  }
+
+  function getLightingFactor(lightingMode) {
+    switch (lightingMode) {
+      case 'daylight': return 1.0;
+      case 'overcast': return 1.15;
+      case 'dusk': return 2.4;
+      case 'fog': return 6.8;
+      default: return 1.0;
+    }
+  }
+
+  function evaluatePointState(nx, ny, params) {
+    const { widthFt, ditchDepth, waterLevel, refl, azDeg, elDeg, freq, temp, rh, hfovDeg, subpx, lighting, enableEcho } = params;
+    const signedOffsetFt = ((nx - SENSOR_NORM_X) / 0.64) * widthFt;
+    const horizDistFt = Math.abs(signedOffsetFt);
+    const elevFtNum = (0.72 - ny) * 24;
+    const dzFt = elevFtNum - SENSOR_HEIGHT_FT;
+
+    // True 2D Euclidean slant range
+    const slantRangeFt = Math.max(2.0, Math.hypot(horizDistFt, dzFt));
+    const slantRangeM = slantRangeFt * 0.3048;
+    const roundTripM = slantRangeM * 2;
+    const speedOfSound = 331.3 + 0.606 * temp;
+
+    const info = getSurfaceProfileAtNormX(nx, ditchDepth, waterLevel);
+    const isSubmerged = info.inDitch && waterLevel > 0.15;
+
+    const attenDbM = computeIso9613Attenuation(freq, temp, rh);
+    const effectiveAngle = isAnisotropic ? Math.sqrt(azDeg * elDeg) : azDeg;
+    const spreadingLossDb = 20 * Math.log10(Math.max(1.0, slantRangeM));
+    const totalLossDb = (attenDbM * roundTripM) + (spreadingLossDb * 0.35) + (effectiveAngle * 0.42) + (isSubmerged ? 14.5 : 0);
+    const returnPct = Math.max(0, (refl / 100) * Math.pow(10, -totalLossDb / 20) * 100);
+
+    const multipathPct = enableEcho ? Math.min(45, (slantRangeFt / widthFt) * 18 + (ditchDepth * 2.2)) : 0;
+    const { area, wFt, hFt } = computeEllipticalArea(slantRangeFt, azDeg, elDeg);
+
+    // Acoustic uncertainty components (cm)
+    const wavelengthCm = (speedOfSound / (freq * 1000)) * 100;
+    const acousticRangeErrCm = wavelengthCm * 0.32;
+    const lateralSpreadCm = (slantRangeM * Math.tan((azDeg * Math.PI) / 180)) * 14;
+    const waterPenaltyCm = isSubmerged ? (waterLevel * 3.8) : 0;
+    const energyPenaltyCm = returnPct >= 5.0 ? 0.12 : 6.5;
+    const acousticTotalErrCm = acousticRangeErrCm + lateralSpreadCm * 0.16 + waterPenaltyCm + energyPenaltyCm;
+
+    // 4K Optical GSD & Photogrammetric Lateral Uncertainty (cm)
+    let gsdMmPx = 0;
+    let opticalLateralCm = Infinity;
+    let pxWidth = 0;
+    let pxHeight = 0;
+
+    if (cameraResW > 0) {
+      const halfFovRad = (hfovDeg * Math.PI) / 180 / 2;
+      const sceneWidthM = 2 * slantRangeM * Math.tan(halfFovRad);
+      gsdMmPx = (sceneWidthM / cameraResW) * 1000;
+      const lightMult = getLightingFactor(lighting);
+      const waterGlareMult = isSubmerged ? 3.5 : 1.0;
+      opticalLateralCm = (gsdMmPx / 10) * subpx * lightMult * waterGlareMult;
+
+      const wM = wFt * 0.3048;
+      const hM = hFt * 0.3048;
+      pxWidth = Math.max(1, Math.round((wM * 1000) / Math.max(0.05, gsdMmPx)));
+      pxHeight = Math.max(1, Math.round((hM * 1000) / Math.max(0.05, gsdMmPx)));
+    }
+
+    // Inverse-variance Kalman / MLE fusion
+    let fusedRmseCm = acousticTotalErrCm;
+    if (cameraResW > 0) {
+      const wAc = 1 / (acousticTotalErrCm * acousticTotalErrCm);
+      const wOp = 1 / (opticalLateralCm * opticalLateralCm);
+      const fusedLateralCm = Math.sqrt(1 / (wAc + wOp));
+      fusedRmseCm = Math.hypot(fusedLateralCm, acousticRangeErrCm * 0.65) + (isSubmerged ? waterPenaltyCm * 0.5 : 0);
+    }
+
+    const passEnergy = returnPct >= 5.0;
+    const passTol = fusedRmseCm <= toleranceCm;
+    const passOcclusion = !isSubmerged;
+    const isSurveyGrade = passEnergy && passTol && passOcclusion;
+
+    const elevFt = elevFtNum.toFixed(1);
+    const localSpl = Math.max(40, 114 - (slantRangeM * attenDbM) - (effectiveAngle * 0.4)).toFixed(1);
+
+    return {
+      feature: info.feature,
+      signedOffsetFt,
+      slantRangeFt,
+      elevFt,
+      area,
+      wFt,
+      hFt,
+      returnPct,
+      multipathPct,
+      isSubmerged,
+      acousticTotalErrCm,
+      opticalLateralCm,
+      gsdMmPx,
+      pxWidth,
+      pxHeight,
+      fusedRmseCm,
+      passEnergy,
+      passTol,
+      passOcclusion,
+      isSurveyGrade,
+      localSpl
+    };
+  }
+
+  function computeMaxSurveyRange(params) {
+    const { widthFt, refl, azDeg, elDeg, freq, temp, rh, hfovDeg, subpx, lighting } = params;
+    const speedOfSound = 331.3 + 0.606 * temp;
+    const attenDbM = computeIso9613Attenuation(freq, temp, rh);
+    const effectiveAngle = isAnisotropic ? Math.sqrt(azDeg * elDeg) : azDeg;
+    const wavelengthCm = (speedOfSound / (freq * 1000)) * 100;
+
+    // 1. Max distance from return energy >= 5%
+    const maxLossDb = 20 * Math.log10((refl / 100) / 0.05) - (effectiveAngle * 0.42) - 4.0;
+    const maxEnergyDistFt = maxLossDb > 0 ? (maxLossDb / (2 * attenDbM)) / 0.3048 : 0;
+
+    // 2. Max distance from tolerance (binary search over slant range)
+    let lo = 1.0, hi = widthFt * 1.2;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) * 0.5;
+      const distM = mid * 0.3048;
+      const acErr = (wavelengthCm * 0.32) + (distM * Math.tan((azDeg * Math.PI) / 180)) * 14 * 0.16 + 0.12;
+      let err = acErr;
+      if (cameraResW > 0) {
+        const sceneW = 2 * distM * Math.tan((hfovDeg * Math.PI) / 180 / 2);
+        const gsd = (sceneW / cameraResW) * 1000;
+        const opErr = (gsd / 10) * subpx * getLightingFactor(lighting);
+        const wAc = 1 / (acErr * acErr);
+        const wOp = 1 / (opErr * opErr);
+        err = Math.hypot(Math.sqrt(1 / (wAc + wOp)), (wavelengthCm * 0.32) * 0.65);
+      }
+      if (err <= toleranceCm) lo = mid;
+      else hi = mid;
+    }
+
+    return Math.max(0, Math.min(widthFt * 0.85, maxEnergyDistFt, lo));
+  }
+
+  function getSimParams() {
+    const azDeg = parseFloat(document.getElementById('s-az').value);
+    const elDeg = isAnisotropic ? parseFloat(document.getElementById('s-el').value) : azDeg;
+    return {
+      widthFt: parseFloat(document.getElementById('s-width').value),
+      ditchDepth: parseFloat(document.getElementById('s-ditch').value),
+      waterLevel: parseFloat(document.getElementById('s-water').value),
+      refl: parseFloat(document.getElementById('s-refl').value),
+      azDeg,
+      elDeg,
+      freq: parseFloat(document.getElementById('s-freq').value),
+      temp: parseFloat(document.getElementById('s-temp').value),
+      rh: parseFloat(document.getElementById('s-rh').value),
+      hfovDeg: parseFloat(document.getElementById('s-hfov').value),
+      subpx: parseFloat(document.getElementById('s-subpx').value),
+      lighting: document.getElementById('sel-lighting').value,
+      enableEcho: document.getElementById('chk-echo').checked
+    };
+  }
+
+  function resizeHiDPICanvas(cvs, context) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = cvs.clientWidth;
+    const h = cvs.clientHeight;
+    if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+      cvs.width = Math.round(w * dpr);
+      cvs.height = Math.round(h * dpr);
+    }
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w, h };
+  }
+
+  function updateSim() {
+    const params = getSimParams();
+    document.getElementById('v-width').textContent = `${params.widthFt} ft`;
+    document.getElementById('v-ditch').textContent = `${params.ditchDepth.toFixed(1)} ft`;
+    document.getElementById('v-water').textContent = `${params.waterLevel.toFixed(1)} ft`;
+    document.getElementById('v-refl').textContent = `${params.refl}%`;
+    document.getElementById('v-az').textContent = `${params.azDeg.toFixed(1)}°`;
+    document.getElementById('v-el').textContent = `${params.elDeg.toFixed(1)}°`;
+    document.getElementById('v-freq').textContent = `${params.freq} kHz`;
+    document.getElementById('v-temp').textContent = `${params.temp}°C`;
+    document.getElementById('v-rh').textContent = `${params.rh}%`;
+    document.getElementById('v-hfov').textContent = `${params.hfovDeg}°`;
+    document.getElementById('v-subpx').textContent = `${params.subpx.toFixed(2)} px`;
+    document.getElementById('v-speed').textContent = `${parseFloat(document.getElementById('s-speed').value).toFixed(1)}x`;
+    document.getElementById('v-step').textContent = `${document.getElementById('s-step').value} ft`;
+
+    maxSurveyLimitFt = computeMaxSurveyRange(params);
+    const st = evaluatePointState(probeNormX, probeNormY, params);
+    const attenDbM = computeIso9613Attenuation(params.freq, params.temp, params.rh);
+
+    document.getElementById('m-limit').textContent = `±${maxSurveyLimitFt.toFixed(1)} ft`;
+    document.getElementById('m-gsd').textContent = cameraResW > 0 ? `${st.gsdMmPx.toFixed(2)} mm/px` : 'Off (Ac Only)';
+    document.getElementById('m-atten').textContent = `${attenDbM.toFixed(2)} dB/m`;
+    document.getElementById('m-rmse').textContent = `±${st.fusedRmseCm.toFixed(2)} cm`;
+    document.getElementById('m-rmse').style.color = st.isSurveyGrade ? '#10b981' : '#ef4444';
+
+    const card = document.getElementById('survey-card');
+    const status = document.getElementById('survey-status');
+    const list = document.getElementById('survey-criteria');
+
+    if (st.isSurveyGrade) {
+      card.classList.add('grade-pass');
+      status.style.color = '#10b981';
+      status.textContent = `✅ SURVEY-GRADE LOCK (±${st.fusedRmseCm.toFixed(2)} cm ≤ ±${toleranceCm.toFixed(1)} cm)`;
+    } else {
+      card.classList.remove('grade-pass');
+      status.style.color = '#ef4444';
+      status.textContent = `⚠️ NON-SURVEY GRADE (±${st.fusedRmseCm.toFixed(2)} cm > ±${toleranceCm.toFixed(1)} cm)`;
+    }
+
+    const camLabel = cameraResW === 0 ? 'Off' : (cameraResW === 3840 ? '4K UHD' : (cameraResW === 2560 ? '2K QHD' : '1080p'));
+    const optStr = cameraResW > 0 ? `±${st.opticalLateralCm.toFixed(2)} cm (${st.gsdMmPx.toFixed(1)} mm/px)` : 'Disabled';
+    const wAc = 1 / (st.acousticTotalErrCm * st.acousticTotalErrCm);
+    const wOp = cameraResW > 0 ? 1 / (st.opticalLateralCm * st.opticalLateralCm) : 0;
+    const optTrustPct = Math.round((wOp / (wAc + wOp)) * 100);
+
+    list.innerHTML = `
+      <li>${st.passTol ? '✔' : '✖'} Fused 3D RMSE: ±${st.fusedRmseCm.toFixed(2)} cm (Target ≤ ±${toleranceCm.toFixed(1)} cm)</li>
+      <li>• Acoustic ToF + Beam: ±${st.acousticTotalErrCm.toFixed(2)} cm (Return: ${st.returnPct.toFixed(1)}%)</li>
+      <li>• Optical (${camLabel}): ${optStr} • Trust: ${optTrustPct}% Opt / ${100 - optTrustPct}% Ac</li>
+      <li>${st.passOcclusion ? '✔' : '✖'} Occlusion: ${st.isSubmerged ? 'Submerged Ditch (Specular/Refraction)' : 'Clear Line-of-Sight'}</li>
+    `;
+
+    const sign = st.signedOffsetFt >= 0 ? '+' : '';
+    document.getElementById('probe-zone').textContent = st.feature;
+    document.getElementById('p-pos').textContent = `${st.slantRangeFt.toFixed(1)} ft (${sign}${st.signedOffsetFt.toFixed(1)} ft)`;
+    document.getElementById('p-px').textContent = cameraResW > 0
+      ? `${st.pxWidth} × ${st.pxHeight} px (${st.gsdMmPx.toFixed(1)} mm)`
+      : `Acoustic Only (${st.wFt.toFixed(2)}×${st.hFt.toFixed(2)} ft)`;
+    document.getElementById('p-split').textContent = cameraResW > 0
+      ? `±${st.acousticTotalErrCm.toFixed(2)} cm / ±${st.opticalLateralCm.toFixed(2)} cm`
+      : `±${st.acousticTotalErrCm.toFixed(2)} cm / N/A`;
+    document.getElementById('p-err').textContent = `±${st.fusedRmseCm.toFixed(2)} cm`;
+    document.getElementById('p-err').style.color = st.isSurveyGrade ? '#10b981' : '#ef4444';
+
+    drawAreaChart(params, st.slantRangeFt, st.area);
+    return st;
+  }
+
+  function drawAreaChart(params, currentDistFt, currentArea) {
+    const { w: cw, h: ch } = resizeHiDPICanvas(chartCanvas, chartCtx);
+
+    chartCtx.fillStyle = '#0f172a';
+    chartCtx.fillRect(0, 0, cw, ch);
+
+    const padL = 34, padR = 12, padT = 16, padB = 22;
+    const plotW = cw - padL - padR;
+    const plotH = ch - padT - padB;
+    const maxD = Math.max(60, params.widthFt * 0.85);
+    const maxA = Math.max(5, computeEllipticalArea(maxD, params.azDeg, params.elDeg).area * 1.1);
+
+    chartCtx.strokeStyle = '#1e293b';
+    chartCtx.lineWidth = 1;
+    for (let i = 0; i <= 3; i++) {
+      const gy = padT + (plotH * i) / 3;
+      chartCtx.beginPath();
+      chartCtx.moveTo(padL, gy);
+      chartCtx.lineTo(cw - padR, gy);
+      chartCtx.stroke();
+    }
+
+    chartCtx.strokeStyle = '#38bdf8';
+    chartCtx.lineWidth = 2;
+    chartCtx.beginPath();
+    for (let i = 0; i <= 50; i++) {
+      const d = (maxD * i) / 50;
+      const a = computeEllipticalArea(d, params.azDeg, params.elDeg).area;
+      const px = padL + (d / maxD) * plotW;
+      const py = padT + plotH - (a / maxA) * plotH;
+      if (i === 0) chartCtx.moveTo(px, py);
+      else chartCtx.lineTo(px, py);
+    }
+    chartCtx.stroke();
+
+    const limitX = padL + (Math.min(maxD, maxSurveyLimitFt) / maxD) * plotW;
+    chartCtx.save();
+    chartCtx.setLineDash([4, 3]);
+    chartCtx.strokeStyle = '#10b981';
+    chartCtx.lineWidth = 1.6;
+    chartCtx.beginPath();
+    chartCtx.moveTo(limitX, padT);
+    chartCtx.lineTo(limitX, padT + plotH);
+    chartCtx.stroke();
+    chartCtx.restore();
+
+    chartCtx.fillStyle = '#10b981';
+    chartCtx.font = 'bold 9px Inter, sans-serif';
+    chartCtx.fillText(`Limit ${maxSurveyLimitFt.toFixed(0)}ft`, Math.min(cw - 52, limitX + 3), padT + 10);
+
+    const curX = padL + (Math.min(maxD, currentDistFt) / maxD) * plotW;
+    const curY = padT + plotH - (Math.min(maxA, currentArea) / maxA) * plotH;
+    chartCtx.fillStyle = '#f59e0b';
+    chartCtx.beginPath();
+    chartCtx.arc(curX, curY, 4, 0, Math.PI * 2);
+    chartCtx.fill();
+
+    chartCtx.fillStyle = '#64748b';
+    chartCtx.font = '9px Inter, sans-serif';
+    chartCtx.fillText(`${maxA.toFixed(1)}ft²`, 2, padT + 6);
+    chartCtx.fillText('0', 18, padT + plotH);
+    chartCtx.fillText('0 ft', padL, ch - 5);
+    chartCtx.fillText(`${Math.round(maxD)} ft`, cw - 30, ch - 5);
+  }
+
+  function logCurrentPoint() {
+    const st = updateSim();
+    const id = loggedPoints.length + 1;
+    const resTag = cameraResW === 0 ? 'Off' : (cameraResW === 3840 ? '4K' : (cameraResW === 2560 ? '2K' : '1080p'));
+    loggedPoints.push({
+      id,
+      nx: probeNormX,
+      ny: probeNormY,
+      feature: st.feature,
+      material: currentMaterial,
+      slantFt: st.slantRangeFt.toFixed(1),
+      offsetFt: st.signedOffsetFt.toFixed(1),
+      elevFt: st.elevFt,
+      resTag,
+      gsdMm: cameraResW > 0 ? st.gsdMmPx.toFixed(2) : 'N/A',
+      acErrCm: st.acousticTotalErrCm.toFixed(2),
+      opErrCm: cameraResW > 0 ? st.opticalLateralCm.toFixed(2) : 'N/A',
+      rmseCm: st.fusedRmseCm.toFixed(2),
+      tolCm: toleranceCm.toFixed(1),
+      grade: st.isSurveyGrade ? 'PASS' : 'FAIL'
+    });
+    renderLogTable();
+  }
+
+  function clearLogs() {
+    loggedPoints = [];
+    renderLogTable();
+  }
+
+  function renderLogTable() {
+    document.getElementById('log-count').textContent = loggedPoints.length;
+    const tbody = document.getElementById('log-tbody');
+    if (loggedPoints.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="color:#64748b; text-align:center;">Click map or Run Sweep to log points</td></tr>';
+      return;
+    }
+    tbody.innerHTML = loggedPoints.map(p => `
+      <tr>
+        <td>${p.id}</td>
+        <td>${p.feature.split(' ')[0]}</td>
+        <td>${p.slantFt}ft</td>
+        <td>${p.resTag}/${p.gsdMm === 'N/A' ? '-' : p.gsdMm + 'mm'}</td>
+        <td>${p.acErrCm}/${p.opErrCm === 'N/A' ? '-' : p.opErrCm}</td>
+        <td>±${p.rmseCm}</td>
+        <td class="${p.grade === 'PASS' ? 'pass-tag' : 'fail-tag'}">${p.grade}</td>
+      </tr>
+    `).join('');
+  }
+
+  function exportCSV() {
+    if (loggedPoints.length === 0) {
+      showToast('No survey points logged yet. Click the map or run an automated sweep first.');
+      return;
+    }
+    const headers = ['Point_ID', 'Feature', 'Material', 'Slant_Range_ft', 'Offset_ft', 'Elevation_ft', 'Camera_Res', 'GSD_mm_px', 'Acoustic_Err_cm', 'Optical_Err_cm', 'Fused_RMSE_cm', 'Tolerance_cm', 'Survey_Grade'];
+    const rows = loggedPoints.map(p => [
+      p.id, `"${p.feature}"`, `"${p.material}"`, p.slantFt, p.offsetFt, p.elevFt, p.resTag, p.gsdMm, p.acErrCm, p.opErrCm, p.rmseCm, p.tolCm, p.grade
+    ].join(','));
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('download', 'street_survey_4k_fusion_log.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast(`Exported ${loggedPoints.length} 4K-fused survey points to CSV.`);
+  }
+
+  function project(x, y, z, w, h) {
+    if (viewMode === '2d') return { x, y };
+    const yaw = (parseFloat(document.getElementById('s-yaw').value) * Math.PI) / 180;
+    const cx = w * 0.5;
+    const dx = x - cx;
+    const px = cx + dx * Math.cos(yaw) + z * Math.sin(yaw);
+    const py = y - z * 0.35 + dx * Math.sin(yaw) * 0.15;
+    return { x: px, y: py };
+  }
+
+  function drawProfileLayer(w, h, groundY, ditchPx, waterPx, zOffset, strokeStyle, fillHouses) {
+    const pts = getCorridorVertices(w, h, groundY, ditchPx);
+
+    if (waterPx > 2 && fillHouses) {
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.35)';
+      const wTop = groundY + ditchPx - waterPx;
+      // Left Ditch Water
+      const l1 = project(w * 0.22, wTop, zOffset, w, h);
+      const l2 = project(w * 0.29, wTop, zOffset, w, h);
+      const l3 = project(w * 0.25, groundY + ditchPx, zOffset, w, h);
+      ctx.beginPath();
+      ctx.moveTo(l1.x, l1.y); ctx.lineTo(l2.x, l2.y); ctx.lineTo(l3.x, l3.y);
+      ctx.closePath(); ctx.fill();
+
+      // Right Ditch Water
+      const r1 = project(w * 0.55, wTop, zOffset, w, h);
+      const r2 = project(w * 0.62, wTop, zOffset, w, h);
+      const r3 = project(w * 0.58, groundY + ditchPx, zOffset, w, h);
+      ctx.beginPath();
+      ctx.moveTo(r1.x, r1.y); ctx.lineTo(r2.x, r2.y); ctx.lineTo(r3.x, r3.y);
+      ctx.closePath(); ctx.fill();
+    }
+
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => {
+      const p = project(pt.x, pt.y, zOffset, w, h);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+
+    // Subtle dashed cyan sweep trajectory guide along the active scan linework (segments 1..11)
+    if (fillHouses) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 1; i <= 11; i++) {
+        const p = project(pts[i].x, pts[i].y, zOffset, w, h);
+        if (i === 1) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    const { w, h } = resizeHiDPICanvas(canvas, ctx);
+    const groundY = h * 0.72;
+
+    const params = getSimParams();
+    // Scale ditch depth dynamically based on corridor width so proportions remain physically faithful
+    const pxPerFt = (w * 0.64) / params.widthFt;
+    const ditchPx = Math.min(90, params.ditchDepth * Math.max(7, pxPerFt * 1.1));
+    const waterPx = Math.min(ditchPx, (params.waterLevel / Math.max(0.1, params.ditchDepth)) * ditchPx);
+
+    // Automated Sweep Progression — follows exact corridor polyline geometry (walls, ditches, crown, driveway)
+    if (isSweeping) {
+      const speed = parseFloat(document.getElementById('s-speed').value);
+      const stepFt = parseFloat(document.getElementById('s-step').value);
+      sweepProgress += 0.0022 * speed;
+
+      if (sweepProgress >= 1.0) {
+        sweepProgress = 1.0;
+        isSweeping = false;
+        const btn = document.getElementById('btn-sweep');
+        btn.textContent = '▶ Run Full-Street Sweep & Auto-Log';
+        btn.classList.remove('running');
+      }
+
+      const sweepPt = evaluateSweepTrajectory(sweepProgress, w, h, groundY, ditchPx);
+      probeNormX = sweepPt.normX;
+      probeNormY = sweepPt.normY;
+
+      const info = getSurfaceProfileAtNormX(probeNormX, params.ditchDepth, params.waterLevel);
+      if (document.getElementById('chk-auto-mat').checked) {
+        setMaterial(info.mat, info.refl, true);
+      }
+
+      // Compute cumulative arc-length along the polyline (walls + horizontal width) for uniform station logging
+      const wallHeightFt = 12.0;
+      const totalSweepLengthFt = params.widthFt + (2 * wallHeightFt);
+      const currentArcFt = sweepProgress * totalSweepLengthFt;
+
+      if (lastLoggedStationFt === null || (currentArcFt - lastLoggedStationFt) >= stepFt || sweepProgress >= 1.0) {
+        lastLoggedStationFt = currentArcFt;
+        logCurrentPoint();
+      } else {
+        updateSim();
+      }
+    }
+
+    ctx.fillStyle = '#060b14';
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw Street Corridor (2D or 3D Extruded)
+    if (viewMode === '3d') {
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 90, '#1e293b', false);
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 45, '#273549', false);
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 0, '#475569', true);
+    } else {
+      drawProfileLayer(w, h, groundY, ditchPx, waterPx, 0, '#475569', true);
+    }
+
+    // Vertical Green Dashed Survey-Grade Limit Lines
+    const limitNormDelta = (maxSurveyLimitFt / params.widthFt) * 0.64;
+    const leftLimitX = w * Math.max(0.05, SENSOR_NORM_X - limitNormDelta);
+    const rightLimitX = w * Math.min(0.95, SENSOR_NORM_X + limitNormDelta);
+
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 2;
+
+    const lTop = project(leftLimitX, h * 0.16, 0, w, h);
+    const lBot = project(leftLimitX, groundY + ditchPx + 24, 0, w, h);
+    ctx.beginPath(); ctx.moveTo(lTop.x, lTop.y); ctx.lineTo(lBot.x, lBot.y); ctx.stroke();
+
+    const rTop = project(rightLimitX, h * 0.16, 0, w, h);
+    const rBot = project(rightLimitX, groundY + ditchPx + 24, 0, w, h);
+    ctx.beginPath(); ctx.moveTo(rTop.x, rTop.y); ctx.lineTo(rBot.x, rBot.y); ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#10b981';
+    ctx.font = 'bold 10px Inter, sans-serif';
+    ctx.fillText(`◀ SURVEY LIMIT (-${maxSurveyLimitFt.toFixed(0)} ft)`, lTop.x + 5, lTop.y + 12);
+    ctx.fillText(`SURVEY LIMIT (+${maxSurveyLimitFt.toFixed(0)} ft) ▶`, rTop.x - 134, rTop.y + 12);
+
+    // Feature Labels
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px Inter, sans-serif';
+    const lblLeft = project(w * 0.085, groundY - 128, 0, w, h);
+    const lblDitchL = project(w * 0.23, groundY + ditchPx + 16, 0, w, h);
+    const lblRoad = project(w * 0.39, groundY + 18, 0, w, h);
+    const lblDitchR = project(w * 0.56, groundY + ditchPx + 16, 0, w, h);
+    const lblDrive = project(w * 0.67, groundY + 18, 0, w, h);
+    const lblRight = project(w * 0.78, groundY - 172, 0, w, h);
+
+    ctx.fillText('Left House', lblLeft.x, lblLeft.y);
+    ctx.fillText('Left Ditch', lblDitchL.x, lblDitchL.y);
+    ctx.fillText(`Roadway (${params.widthFt} ft Corridor)`, lblRoad.x, lblRoad.y);
+    ctx.fillText('Right Ditch', lblDitchR.x, lblDitchR.y);
+    ctx.fillText('Driveway', lblDrive.x, lblDrive.y);
+    ctx.fillText('Right House', lblRight.x, lblRight.y);
+
+    // Sensor Array Tripod (Acoustic Transducer + 4K Optical Gimbal)
+    const sensor = project(w * SENSOR_NORM_X, groundY - (SENSOR_HEIGHT_FT * (h / 24)), 0, w, h);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sensor.x, sensor.y);
+    ctx.lineTo(sensor.x - 8, groundY - 6);
+    ctx.moveTo(sensor.x, sensor.y);
+    ctx.lineTo(sensor.x + 8, groundY - 6);
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(sensor.x, sensor.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Target Probe Coordinates
+    const target = project(w * probeNormX, h * probeNormY, 0, w, h);
+    const spreadV = params.elDeg * 3.2;
+    const spreadH = params.azDeg * 1.4;
+    const showPixelGrid = document.getElementById('chk-pixel-grid').checked;
+
+    // 4K Optical Camera FOV Frustum (Cyan Dashed Cone)
+    if (cameraResW > 0 && showPixelGrid) {
+      const dx = target.x - sensor.x;
+      const dy = target.y - sensor.y;
+      const distPx = Math.hypot(dx, dy);
+      const halfFovRad = (params.hfovDeg * Math.PI) / 180 / 2;
+      const opticalHalfSpan = Math.min(h * 0.34, distPx * Math.tan(halfFovRad) * 0.55);
+
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(sensor.x, sensor.y);
+      ctx.lineTo(target.x, target.y - opticalHalfSpan);
+      ctx.lineTo(target.x, target.y + opticalHalfSpan);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Multi-Bounce Wall/Ditch Echoes
+    if (params.enableEcho) {
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.65)';
+      ctx.lineWidth = 1.5;
+      const ditchBounce = project(w * (probeNormX > SENSOR_NORM_X ? 0.58 : 0.25), groundY + ditchPx, 0, w, h);
+      ctx.beginPath();
+      ctx.moveTo(target.x, target.y);
+      ctx.lineTo(ditchBounce.x, ditchBounce.y);
+      ctx.lineTo(sensor.x, sensor.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Gaussian Acoustic Voxel Beam Cone
+    const grad = ctx.createLinearGradient(sensor.x, sensor.y, target.x, target.y);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
+    grad.addColorStop(0.7, 'rgba(245, 158, 11, 0.26)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0.42)');
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(sensor.x, sensor.y);
+    ctx.lineTo(target.x, target.y - spreadV);
+    ctx.lineTo(target.x, target.y + spreadV);
+    ctx.closePath();
+    ctx.fill();
+
+    // Animated Anisotropic Elliptical Voxel Wavefronts
+    pulsePhase = (pulsePhase + 0.012) % 1;
+    for (let i = 0; i < 6; i++) {
+      const t = (pulsePhase + i / 6) % 1;
+      const vx = sensor.x + (target.x - sensor.x) * t;
+      const vy = sensor.y + (target.y - sensor.y) * t;
+      const rx = 2 + t * spreadH;
+      const ry = 3 + t * spreadV;
+
+      ctx.strokeStyle = t > 0.85 ? '#10b981' : '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(vx, vy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Logged Survey Markers
+    loggedPoints.forEach(pt => {
+      const mPos = project(w * pt.nx, h * pt.ny, 0, w, h);
+      ctx.fillStyle = pt.grade === 'PASS' ? '#10b981' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(mPos.x, mPos.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 4K Optical Pixel GSD Sub-Grid Overlay around Target Probe
+    if (cameraResW > 0 && showPixelGrid) {
+      const gridHalfW = Math.max(14, spreadH * 1.4);
+      const gridHalfH = Math.max(18, spreadV * 0.65);
+      const step = cameraResW === 3840 ? 4 : (cameraResW === 2560 ? 6 : 9);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.lineWidth = 0.75;
+      ctx.strokeRect(target.x - gridHalfW, target.y - gridHalfH, gridHalfW * 2, gridHalfH * 2);
+
+      ctx.beginPath();
+      for (let gx = -gridHalfW + step; gx < gridHalfW; gx += step) {
+        ctx.moveTo(target.x + gx, target.y - gridHalfH);
+        ctx.lineTo(target.x + gx, target.y + gridHalfH);
+      }
+      for (let gy = -gridHalfH + step; gy < gridHalfH; gy += step) {
+        ctx.moveTo(target.x - gridHalfW, target.y + gy);
+        ctx.lineTo(target.x + gridHalfW, target.y + gy);
+      }
+      ctx.stroke();
+
+      const st = evaluatePointState(probeNormX, probeNormY, params);
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 9.5px Inter, sans-serif';
+      const tag = `${cameraResW === 3840 ? '4K' : (cameraResW === 2560 ? '2K' : '1080p')}: ${st.pxWidth}×${st.pxHeight}px @ ${st.gsdMmPx.toFixed(1)}mm GSD`;
+      ctx.fillText(tag, target.x - gridHalfW, target.y - gridHalfH - 5);
+      ctx.restore();
+    }
+
+    // Active Probe Reticle (Elliptical Footprint Preview)
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(target.x, target.y, Math.max(5, spreadH), Math.max(8, spreadV * 0.5), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    requestAnimationFrame(render);
+  }
+
+  window.addEventListener('resize', () => {
+    updateSim();
+  });
+
+  window.onload = function () {
+    updateSim();
+    render();
+  };
+</script>
+</body>
+</html>

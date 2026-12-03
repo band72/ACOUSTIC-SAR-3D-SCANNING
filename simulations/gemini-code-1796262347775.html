@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Acoustic-SAR Through-Wall 3DGS Voxel Simulator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #070b14;
+    color: #e2e8f0;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  #viewport-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  canvas:active { cursor: grabbing; }
+  #hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 12px 16px;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+    max-width: 470px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  #hud h1 {
+    font-size: 13px;
+    font-weight: 700;
+    color: #38bdf8;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .stat-row {
+    font-size: 11.5px;
+    color: #94a3b8;
+    margin: 3px 0;
+  }
+  .stat-val { color: #f8fafc; font-weight: 600; }
+  #det-banner {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+  }
+  #det-banner.scanning {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid #334155;
+    color: #94a3b8;
+  }
+  #det-banner.detected {
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid #10b981;
+    color: #6ee7b7;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+  }
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #64748b;
+    flex-shrink: 0;
+  }
+  #det-banner.detected .pulse-dot {
+    background: #34d399;
+    box-shadow: 0 0 8px #34d399;
+    animation: pulseGlow 1.1s infinite ease-in-out;
+  }
+  @keyframes pulseGlow {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: 0.65; }
+  }
+  #cam-bar {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: flex;
+    gap: 6px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 6px;
+    backdrop-filter: blur(8px);
+  }
+  .cam-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cam-btn:hover, .cam-btn.active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+  #scope-wrap {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    display: flex;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .scope-card {
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 8px 10px;
+    backdrop-filter: blur(8px);
+  }
+  .scope-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    margin-bottom: 4px;
+  }
+  .scope-canvas {
+    display: block;
+    border-radius: 4px;
+    background: #060a12;
+  }
+  #sidebar {
+    width: 325px;
+    background: #0f172a;
+    border-left: 1px solid #1e293b;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .panel {
+    background: rgba(30, 41, 59, 0.45);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 11px 12px;
+  }
+  .panel h2 {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #38bdf8;
+    margin-bottom: 9px;
+  }
+  .ctrl {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 9px;
+  }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl label {
+    display: flex;
+    justify-content: space-between;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+  }
+  select {
+    width: 100%;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+    cursor: pointer;
+  }
+  .btn-row {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+  .btn-row:last-child { margin-bottom: 0; }
+  button.action-btn {
+    flex: 1;
+    background: #1d4ed8;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.action-btn:hover { background: #2563eb; }
+  button.action-btn.secondary { background: #334155; }
+  button.action-btn.secondary:hover { background: #475569; }
+  button.action-btn.active-toggle { background: #0d9488; }
+  button.action-btn.active-toggle:hover { background: #14b8a6; }
+  .toggle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .chip-btn {
+    background: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+  }
+  .chip-btn.on {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: #38bdf8;
+    color: #e0f2fe;
+  }
+  .legend-bar {
+    height: 8px;
+    border-radius: 4px;
+    margin: 7px 0 3px;
+  }
+  .legend-vel {
+    background: linear-gradient(90deg, #fb7185, #34d399, #22d3ee);
+  }
+  .legend-loss {
+    background: linear-gradient(90deg, #8b5cf6, #f59e0b, #22d3ee);
+  }
+  .legend-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: #94a3b8;
+  }
+  .budget-bar {
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    background: #0f172a;
+    margin: 6px 0 4px;
+  }
+  .budget-ether { background: #8b5cf6; height: 100%; }
+  .budget-mat { background: #f59e0b; height: 100%; }
+  .budget-target { background: #22d3ee; height: 100%; }
+  .hint {
+    font-size: 11px;
+    color: #64748b;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div id="viewport-wrap">
+  <canvas id="glcanvas"></canvas>
+
+  <div id="hud">
+    <h1>ACOUSTIC-SAR · THROUGH-WALL 3DGS VOXEL FIELD</h1>
+    <div class="stat-row mono">
+      Grid: <span class="stat-val" id="hud-grid">24 × 12 × 26</span> · Band: <span class="stat-val">1.75–4.25 kHz CDM-LFM</span>
+    </div>
+    <div class="stat-row mono">
+      Rover X: <span class="stat-val" id="hud-rover">-1.35 m</span> · Sweep Pings: <span class="stat-val" id="hud-pings">0 / 24</span> · Wall Z: <span class="stat-val" id="hud-zw">0.62 MRayl</span>
+    </div>
+    <div class="stat-row mono">
+      Motion Voxels: <span class="stat-val" id="hud-active">0 (0 wave)</span> · Radial Vel: <span class="stat-val" id="hud-vel">+0.00 m/s</span> · Err: <span class="stat-val" id="hud-err">--</span>
+    </div>
+    <div id="det-banner" class="scanning">
+      <span class="pulse-dot"></span>
+      <span id="det-status-text">NO TARGET DETECTED · SCANNING APERTURE</span>
+    </div>
+  </div>
+
+  <div id="cam-bar">
+    <button class="cam-btn active" data-cam="persp">3D View</button>
+    <button class="cam-btn" data-cam="top">Top SAR</button>
+    <button class="cam-btn" data-cam="side">Side Snell</button>
+    <button class="cam-btn" data-cam="rear">Room View</button>
+  </div>
+
+  <div id="scope-wrap">
+    <div class="scope-card">
+      <div class="scope-title">A-Scan Range Envelope (Echo dB)</div>
+      <canvas id="ascan-canvas" class="scope-canvas" width="210" height="84"></canvas>
+    </div>
+    <div class="scope-card">
+      <div class="scope-title">2D Range–Crossrange MIP (X–Z)</div>
+      <canvas id="mip-canvas" class="scope-canvas" width="210" height="84"></canvas>
+    </div>
+  </div>
+</div>
+
+<div id="sidebar">
+  <div class="panel">
+    <h2>Rover &amp; Aperture Control</h2>
+    <div class="btn-row">
+      <button id="btn-patrol" class="action-btn active-toggle">Patrol: ON</button>
+      <button id="btn-reset" class="action-btn secondary">Reset Field</button>
+    </div>
+    <div class="btn-row">
+      <button id="btn-calib" class="action-btn secondary">Calibrate USB Delay</button>
+      <button id="btn-audio" class="action-btn secondary">Sonar Audio: OFF</button>
+    </div>
+    <div class="ctrl">
+      <label><span>Cone Beamwidth</span><span class="val mono" id="val-beam">34°</span></label>
+      <input type="range" id="sl-beam" min="14" max="60" value="34" />
+    </div>
+    <div class="ctrl">
+      <label><span>Receiver SNR</span><span class="val mono" id="val-snr">28 dB</span></label>
+      <input type="range" id="sl-snr" min="5" max="45" step="1" value="28" />
+    </div>
+    <div class="ctrl">
+      <label><span>USB Shutter Delay Δt</span><span class="val mono" id="val-usb">16.5 ms</span></label>
+      <input type="range" id="sl-usb" min="0" max="35" step="0.5" value="16.5" />
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Wall Material &amp; Refraction</h2>
+    <div class="ctrl">
+      <label><span>Barrier Material</span></label>
+      <select id="sel-mat">
+        <option value="drywall" selected>Drywall / Timber Stud (1850 m/s)</option>
+        <option value="oak">Solid Oak Door (2450 m/s)</option>
+        <option value="brick">Brick / Masonry (2900 m/s)</option>
+        <option value="concrete">Reinforced Concrete (3600 m/s)</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <label><span>Wall Thickness (d_w)</span><span class="val mono" id="val-wall">0.15 m</span></label>
+      <input type="range" id="sl-wall" min="0.05" max="0.40" step="0.01" value="0.15" />
+    </div>
+    <div class="ctrl">
+      <label><span>CFAR Motion Threshold</span><span class="val mono" id="val-cfar">0.12</span></label>
+      <input type="range" id="sl-cfar" min="0.02" max="0.60" step="0.02" value="0.12" />
+    </div>
+    <div class="ctrl">
+      <label><span>CCD Splat Sensitivity</span><span class="val mono" id="val-sens">1.90×</span></label>
+      <input type="range" id="sl-sens" min="0.5" max="4.0" step="0.05" value="1.90" />
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>3DGS Splat Visualization Mode</h2>
+    <div class="ctrl">
+      <label><span>Splat Field Layer</span></label>
+      <select id="sel-splat-mode">
+        <option value="combined" selected>Combined (Wave + Detections + Energy Loss)</option>
+        <option value="wavefield">All-Space Acoustic Wave &amp; Dissipation</option>
+        <option value="detections">Target Detections Only (Core + Halo)</option>
+        <option value="highlight">Highlight Detected (Dim Loss / Bright Targets)</option>
+        <option value="loss">Ether &amp; Material Energy Loss Only</option>
+        <option value="cutaway">Split Cutaway (Left: Loss / Right: Targets)</option>
+      </select>
+    </div>
+    <div class="ctrl">
+      <label><span>Splat Fade Delay (Persistence)</span><span class="val mono" id="val-fade-delay">2.00 s</span></label>
+      <input type="range" id="sl-fade-delay" min="0.20" max="5.00" step="0.10" value="2.00" />
+    </div>
+    <div class="ctrl">
+      <label><span>Energy Loss Splat Opacity</span><span class="val mono" id="val-loss-op">0.68×</span></label>
+      <input type="range" id="sl-loss-op" min="0.0" max="1.8" step="0.05" value="0.68" />
+    </div>
+    <div class="ctrl">
+      <label><span>Wave-Voxel Coupling &amp; Wake</span><span class="val mono" id="val-wave-coup">1.00×</span></label>
+      <input type="range" id="sl-wave-coup" min="0.1" max="2.5" step="0.05" value="1.00" />
+    </div>
+    <div class="budget-bar">
+      <div class="budget-ether" id="bar-ether" style="width: 42%;"></div>
+      <div class="budget-mat" id="bar-mat" style="width: 38%;"></div>
+      <div class="budget-target" id="bar-target" style="width: 20%;"></div>
+    </div>
+    <div class="legend-labels mono">
+      <span id="txt-ether-pct">Ether 42%</span>
+      <span id="txt-mat-pct">Wall 38%</span>
+      <span id="txt-wave-pct">Wave/Det 20%</span>
+    </div>
+    <div class="legend-bar legend-loss"></div>
+    <div class="legend-labels">
+      <span>Ether Loss</span>
+      <span>Material Loss</span>
+      <span>Wave / Target Lock</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Behind-Wall Targets &amp; Overlays</h2>
+    <div class="btn-row">
+      <button id="btn-motion" class="action-btn active-toggle">Target Motion: ON</button>
+      <button id="btn-target2" class="action-btn secondary">2nd Target: OFF</button>
+    </div>
+    <div class="ctrl">
+      <label><span>Target Walk Speed</span><span class="val mono" id="val-speed">0.60 m/s</span></label>
+      <input type="range" id="sl-speed" min="0.0" max="1.5" step="0.05" value="0.60" />
+    </div>
+    <div class="toggle-grid">
+      <button class="chip-btn on" id="tog-detsplat">Detection Splats</button>
+      <button class="chip-btn on" id="tog-reticle">Lock Reticles</button>
+      <button class="chip-btn on" id="tog-truth">Ground Truth</button>
+      <button class="chip-btn on" id="tog-cone">Beam Cone</button>
+      <button class="chip-btn on" id="tog-wall">Wall Slab</button>
+      <button class="chip-btn on" id="tog-scope">Scopes</button>
+    </div>
+    <div class="legend-bar legend-vel"></div>
+    <div class="legend-labels">
+      <span>Receding (-v_r)</span>
+      <span>Detected / Stationary</span>
+      <span>Approaching (+v_r)</span>
+    </div>
+  </div>
+
+  <div class="hint">
+    <b>3D Controls:</b> Left-drag to orbit · Right-drag or Shift+drag to pan · Scroll to zoom · <b>A/D</b> or <b>Left/Right</b> to drive rover manually · <b>Space</b> to toggle patrol.
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('glcanvas');
+  const gl = canvas.getContext('webgl2', { antialias: true });
+  if (!gl) {
+    document.getElementById('det-status-text').textContent = 'WEBGL2 UNAVAILABLE IN THIS BROWSER';
+    return;
+  }
+  const extFloat = gl.getExtension('EXT_color_buffer_float');
+  if (!extFloat) {
+    document.getElementById('det-status-text').textContent = 'EXT_COLOR_BUFFER_FLOAT UNSUPPORTED';
+    return;
+  }
+
+  // Acoustic & SAR Voxel Grid Configuration (spans front ether, wall barrier, and rear room)
+  const GRID_DIM = [24, 12, 26];
+  const TOTAL_VOXELS = GRID_DIM[0] * GRID_DIM[1] * GRID_DIM[2];
+  const TEX_W = GRID_DIM[0];
+  const TEX_H = GRID_DIM[1] * GRID_DIM[2];
+  const GRID_MIN = [-1.55, -0.78, -0.75];
+  const GRID_MAX = [1.55, 0.78, 2.55];
+
+  const WALL_Z = 0.0;
+  const ROVER_Z = -0.95;
+  const TRACK_MIN_X = -1.35;
+  const TRACK_MAX_X = 1.35;
+
+  const C_AIR = 343.4;
+  const RHO_AIR = 1.204;
+  const Z_AIR = RHO_AIR * C_AIR;
+  const ALPHA_AIR = 0.014;
+
+  const CENTER_FREQ = 3000.0;
+  const BANDWIDTH = 2500.0;
+  const SAMPLE_RATE = 48000.0;
+  const PROFILE_SAMPLES = 1024;
+  const PINGS_PER_SWEEP = 24;
+
+  const WALL_MATERIALS = {
+    drywall: { cWall: 1850.0, rhoWall: 780.0, alphaWall: 2.2, color: [0.58, 0.66, 0.78] },
+    oak: { cWall: 2450.0, rhoWall: 720.0, alphaWall: 2.8, color: [0.68, 0.48, 0.28] },
+    brick: { cWall: 2900.0, rhoWall: 1850.0, alphaWall: 4.4, color: [0.76, 0.36, 0.28] },
+    concrete: { cWall: 3600.0, rhoWall: 2350.0, alphaWall: 6.2, color: [0.50, 0.54, 0.60] }
+  };
+
+  function computeMaterialPhysics(matKey, thickness) {
+    const mat = WALL_MATERIALS[matKey] || WALL_MATERIALS.drywall;
+    const zWall = mat.rhoWall * mat.cWall;
+    const tAmp = (2.0 * zWall) / (zWall + Z_AIR);
+    const tIntensity = (4.0 * zWall * Z_AIR) / Math.pow(zWall + Z_AIR, 2);
+    const refl = Math.pow((zWall - Z_AIR) / (zWall + Z_AIR), 2);
+    const bulkAtten = Math.exp(-mat.alphaWall * thickness);
+    const twoWayTrans = Math.max(0.03, tIntensity * tIntensity * bulkAtten * bulkAtten);
+    return {
+      ...mat,
+      zWall,
+      tAmp,
+      wallReflect: refl,
+      twoWayTrans
+    };
+  }
+
+  const initPhys = computeMaterialPhysics('drywall', 0.15);
+
+  const state = {
+    splatMode: 'combined',
+    fadeDelaySec: 2.00,
+    lossOpacity: 0.68,
+    waveCoupling: 1.00,
+    patrol: true,
+    targetMoving: true,
+    secondTarget: false,
+    showDetectionSplats: true,
+    showReticle: true,
+    showTruth: true,
+    showCone: true,
+    showWall: true,
+    showScope: true,
+    sonarAudio: false,
+    materialKey: 'drywall',
+    wallThickness: 0.15,
+    cWall: initPhys.cWall,
+    rhoWall: initPhys.rhoWall,
+    alphaWall: initPhys.alphaWall,
+    wallReflect: initPhys.wallReflect,
+    wallColor: initPhys.color,
+    zWall: initPhys.zWall,
+    transCoeff: initPhys.twoWayTrans,
+    beamwidthDeg: 34,
+    snrDb: 28,
+    usbDelaySec: 0.0165,
+    calibrationOffsetSec: 0.0,
+    cfarThreshold: 0.12,
+    sensitivity: 1.90,
+    targetSpeed: 0.60,
+    roverX: TRACK_MIN_X,
+    roverDir: 1,
+    pingCount: 0,
+    simTime: 0,
+    activeVoxelCount: 0,
+    interactingVoxelCount: 0,
+    cumDissipatedEnergy: 0,
+    targetPos: [0.22, -0.10, 1.35],
+    target2Pos: [-0.55, -0.12, 1.85],
+    staticPos: [-0.72, -0.18, 1.62],
+    apertureHistory: [],
+    detections: [],
+    wasLocked: false,
+    camYaw: 0.56,
+    camPitch: 0.42,
+    camDist: 4.95,
+    camTarget: [0, -0.04, 0.85],
+    targetCamYaw: 0.56,
+    targetCamPitch: 0.42,
+    targetCamDist: 4.95,
+    targetCamCenter: [0, -0.04, 0.85]
+  };
+
+  // Optional Web Audio API sonar lock chime
+  let audioCtx = null;
+  function playSonarChime(freq = 1180, duration = 0.14) {
+    if (!state.sonarAudio) return;
+    try {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {
+      // Ignore audio errors if blocked by browser policy
+    }
+  }
+
+  // CPU 2-medium Snell's law refracted two-way travel time solver
+  function solveSnellTauCPU(roverPos, ptPos) {
+    const dx = ptPos[0] - roverPos[0];
+    const dy = ptPos[1] - roverPos[1];
+    const dz = ptPos[2] - roverPos[2];
+    const horizDist = Math.hypot(dx, dy);
+    const totalDz = Math.abs(dz);
+    const wallEnd = WALL_Z + state.wallThickness;
+
+    if (ptPos[2] <= WALL_Z || totalDz < 1e-4 || horizDist < 1e-5) {
+      return (2.0 * Math.hypot(dx, dy, dz) / C_AIR) + state.usbDelaySec - state.calibrationOffsetSec;
+    }
+
+    const nRel = state.cWall / C_AIR;
+    const frontSpan = Math.max(0.0, WALL_Z - roverPos[2]);
+    const backSpan = Math.max(0.0, ptPos[2] - wallEnd);
+    const wallSpan = Math.max(0.005, Math.min(state.wallThickness, ptPos[2] - Math.max(WALL_Z, roverPos[2])));
+
+    let rWall = horizDist * (frontSpan / Math.max(totalDz, 1e-4));
+    for (let iter = 0; iter < 6; iter++) {
+      const d1 = Math.hypot(rWall, frontSpan);
+      const d2 = Math.hypot(horizDist - rWall, wallSpan + backSpan);
+      const sin1 = rWall / Math.max(d1, 1e-5);
+      const sin2 = (horizDist - rWall) / Math.max(d2, 1e-5);
+      const grad = (sin1 / C_AIR) - (sin2 / (C_AIR * Math.min(1.8, Math.max(0.55, nRel))));
+      rWall = Math.max(0.0, Math.min(horizDist, rWall - grad * 0.12));
+    }
+
+    const dAir = Math.hypot(rWall, frontSpan) + Math.hypot(horizDist - rWall, backSpan);
+    const dWall = Math.hypot((horizDist - rWall) * (wallSpan / Math.max(wallSpan + backSpan, 1e-4)), wallSpan);
+    return 2.0 * ((dAir / C_AIR) + (dWall / state.cWall)) + state.usbDelaySec - state.calibrationOffsetSec;
+  }
+
+  // Fullscreen quad vertex shader
+  const QUAD_VERT = `#version 300 es
+  precision highp float;
+  void main() {
+    vec2 pos = vec2(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0);
+    gl_Position = vec4(pos, 0.0, 1.0);
+  }`;
+
+  // Pass 1: All-Space Wave-Voxel Interaction & Cumulative Energy Dissipation Shader
+  const LOSS_FIELD_FRAG = `#version 300 es
+  precision highp float;
+  uniform sampler2D uPrevLossTex;
+  uniform vec3 uRoverPos;
+  uniform vec3 uTurretDir;
+  uniform float uCosHalfBeam;
+  uniform float uWallZ;
+  uniform float uWallThickness;
+  uniform float uCAir;
+  uniform float uCWall;
+  uniform float uCenterFreq;
+  uniform float uZAir;
+  uniform float uZWall;
+  uniform float uAlphaAir;
+  uniform float uAlphaWall;
+  uniform float uSimTime;
+  uniform float uWaveCoupling;
+  uniform float uCumDecay;
+  uniform vec3 uStaticPos;
+  uniform vec3 uTargetPos;
+  uniform vec3 uTarget2Pos;
+  uniform float uHasTarget2;
+  uniform ivec3 uGridDim;
+  uniform vec3 uGridMin;
+  uniform vec3 uGridMax;
+  out vec4 fragLoss;
+  const float TWO_PI = 6.28318530718;
+
+  vec3 uvToVoxelWorld(vec2 uv) {
+    int vx = int(uv.x * float(uGridDim.x));
+    int yz = int(uv.y * float(uGridDim.y * uGridDim.z));
+    int vy = yz % uGridDim.y;
+    int vz = yz / uGridDim.y;
+    vec3 normCoord = (vec3(vx, vy, vz) + 0.5) / vec3(uGridDim);
+    return mix(uGridMin, uGridMax, normCoord);
+  }
+
+  float obstacleScatterLoss(vec3 voxelPos, vec3 roverPos, vec3 objPos, float radius) {
+    vec3 ray = normalize(voxelPos - roverPos);
+    vec3 toObj = objPos - roverPos;
+    float proj = dot(toObj, ray);
+    if (proj <= 0.0) return 0.0;
+    vec3 closest = roverPos + ray * proj;
+    float perpDist = length(objPos - closest);
+    float radialAtten = exp(-(perpDist * perpDist) / max(0.015, radius * radius));
+    float wakeFactor = (voxelPos.z >= objPos.z - 0.12)
+      ? smoothstep(-0.12, 0.75, voxelPos.z - objPos.z) * 0.75 + 0.25
+      : 0.45;
+    return radialAtten * wakeFactor;
+  }
+
+  void main() {
+    vec2 uv = gl_FragCoord.xy / vec2(float(uGridDim.x), float(uGridDim.y * uGridDim.z));
+    vec4 prevState = texture(uPrevLossTex, uv);
+    vec3 voxelPos = uvToVoxelWorld(uv);
+    vec3 toVoxel = voxelPos - uRoverPos;
+    float dist = length(toVoxel);
+    vec3 dir = toVoxel / max(dist, 1e-5);
+
+    float cosAngle = dot(dir, normalize(uTurretDir));
+    float mainLobe = smoothstep(uCosHalfBeam * 0.92, 1.0, cosAngle);
+    float sideLobe = 0.24 * (0.5 + 0.5 * cosAngle);
+    float waveCoupling = clamp((mainLobe * 0.85 + sideLobe) * uWaveCoupling, 0.05, 1.8);
+
+    float wallStart = uWallZ;
+    float wallEnd = uWallZ + uWallThickness;
+    float secTheta = 1.0 / max(abs(dir.z), 0.25);
+
+    float travelTime = 0.0;
+    if (voxelPos.z < wallStart) {
+      travelTime = dist / uCAir;
+    } else if (voxelPos.z <= wallEnd) {
+      float airFront = max(0.0, wallStart - uRoverPos.z) * secTheta;
+      float wallIn = (voxelPos.z - wallStart) * secTheta;
+      travelTime = airFront / uCAir + wallIn / uCWall;
+    } else {
+      float airFront = max(0.0, wallStart - uRoverPos.z) * secTheta;
+      float wallFull = uWallThickness * secTheta;
+      float airBack = (voxelPos.z - wallEnd) * secTheta;
+      travelTime = airFront / uCAir + wallFull / uCWall + airBack / uCAir;
+    }
+
+    float visualFreq = 18.0;
+    float wavePhase = TWO_PI * visualFreq * travelTime - uSimTime * 9.5;
+    float waveEnvelope = exp(-0.16 * max(0.0, dist - 0.3)) * (0.45 + 0.55 * waveCoupling);
+    float signedWave = sin(wavePhase) * waveEnvelope;
+    float waveIntensity = abs(signedWave);
+
+    float reflRatio = (uZWall - uZAir) / max(uZWall + uZAir, 1.0);
+    float reflLoss = clamp(reflRatio * reflRatio, 0.0, 0.99);
+    float transSingle = 1.0 - reflLoss;
+
+    float staticScatter = obstacleScatterLoss(voxelPos, uRoverPos, uStaticPos, 0.24) * 0.34;
+    float targetScatter = obstacleScatterLoss(voxelPos, uRoverPos, uTargetPos, 0.26) * 0.42;
+    float target2Scatter = (uHasTarget2 > 0.5)
+      ? obstacleScatterLoss(voxelPos, uRoverPos, uTarget2Pos, 0.24) * 0.36
+      : 0.0;
+    float obstacleDissip = clamp((staticScatter + targetScatter + target2Scatter) * uWaveCoupling, 0.0, 0.95);
+
+    float etherLoss = 0.0;
+    float matLoss = 0.0;
+    float remainingEnergy = 1.0;
+
+    if (voxelPos.z < wallStart) {
+      float spreadLoss = 1.0 - (1.0 / (1.0 + 1.05 * dist * dist));
+      float absorbLoss = 1.0 - exp(-2.0 * uAlphaAir * dist);
+      etherLoss = (0.68 * spreadLoss + 2.2 * absorbLoss + 0.22 * waveIntensity + 0.55 * obstacleDissip) * waveCoupling;
+      remainingEnergy = max(0.02, (exp(-2.0 * uAlphaAir * dist) / max(1.0, dist * dist)) * (1.0 - 0.5 * obstacleDissip));
+    } else if (voxelPos.z <= wallEnd) {
+      float depthInWall = (voxelPos.z - wallStart) * secTheta;
+      float entryReflectLoss = reflLoss * 0.96;
+      float bulkLoss = transSingle * (1.0 - exp(-2.0 * uAlphaWall * depthInWall));
+      matLoss = (entryReflectLoss + bulkLoss + 0.25 * waveIntensity) * clamp(0.55 + 0.65 * waveCoupling, 0.2, 1.8);
+      etherLoss = 0.12 * waveCoupling;
+      remainingEnergy = max(0.01, transSingle * exp(-2.0 * uAlphaWall * depthInWall));
+    } else {
+      float wallPath = uWallThickness * secTheta;
+      float rearAirDist = (voxelPos.z - wallEnd) * secTheta;
+      float wallAttenTotal = 1.0 - (transSingle * transSingle * exp(-2.0 * uAlphaWall * wallPath));
+      float rearEtherLoss = (1.0 - exp(-2.0 * uAlphaAir * rearAirDist)) * 2.5 + (1.0 - 1.0 / (1.0 + 0.48 * rearAirDist * rearAirDist));
+
+      matLoss = (wallAttenTotal * 0.64 * exp(-0.48 * rearAirDist) + 0.45 * obstacleDissip) * waveCoupling;
+      etherLoss = (rearEtherLoss * 0.62 + 0.24 * waveIntensity + 0.55 * obstacleDissip) * waveCoupling;
+      remainingEnergy = max(0.005, (1.0 - wallAttenTotal) * (exp(-2.0 * uAlphaAir * dist) / max(1.0, dist * dist)) * (1.0 - 0.6 * obstacleDissip));
+    }
+
+    float instDissip = clamp(etherLoss * 0.55 + matLoss * 0.65 + waveIntensity * 0.28, 0.0, 1.0);
+    float cumDissip = clamp(prevState.a * uCumDecay + instDissip * 0.16, 0.0, 1.0);
+
+    fragLoss = vec4(
+      clamp(etherLoss, 0.0, 1.0),
+      clamp(matLoss, 0.0, 1.0),
+      clamp(signedWave * 0.5 + 0.5 * remainingEnergy, 0.0, 1.0),
+      cumDissip
+    );
+  }`;
+
+  // Pass 2: Coherent SAR Backprojection with Snell's Law Refraction & Beam Apodization
+  const BACKPROJECT_FRAG = `#version 300 es
+  precision highp float;
+  uniform sampler2D uAccumVoxelTex;
+  uniform sampler2D uRangeProfileTex;
+  uniform vec3 uRoverPos;
+  uniform vec3 uTurretDir;
+  uniform float uCosHalfBeam;
+  uniform float uWallZ;
+  uniform float uWallThickness;
+  uniform float uCAir;
+  uniform float uCWall;
+  uniform float uCenterFreq;
+  uniform float uSampleRate;
+  uniform float uUsbDelaySec;
+  uniform float uCalibOffsetSec;
+  uniform float uProfileSamples;
+  uniform float uTransCoeff;
+  uniform ivec3 uGridDim;
+  uniform vec3 uGridMin;
+  uniform vec3 uGridMax;
+  out vec4 fragColor;
+  const float TWO_PI = 6.28318530718;
+
+  vec3 uvToVoxelWorld(vec2 uv) {
+    int vx = int(uv.x * float(uGridDim.x));
+    int yz = int(uv.y * float(uGridDim.y * uGridDim.z));
+    int vy = yz % uGridDim.y;
+    int vz = yz / uGridDim.y;
+    vec3 normCoord = (vec3(vx, vy, vz) + 0.5) / vec3(uGridDim);
+    return mix(uGridMin, uGridMax, normCoord);
+  }
+
+  float computeRefractedTau(vec3 rover, vec3 voxel) {
+    vec3 delta = voxel - rover;
+    float horizDist = length(delta.xy);
+    float totalDz = abs(delta.z);
+    float wallEnd = uWallZ + uWallThickness;
+    float baseDelay = uUsbDelaySec - uCalibOffsetSec;
+
+    if (voxel.z <= uWallZ || totalDz < 1e-4 || horizDist < 1e-5) {
+      return (2.0 * length(delta) / uCAir) + baseDelay;
+    }
+
+    float nRel = clamp(uCWall / uCAir, 0.55, 1.8);
+    float frontSpan = max(0.0, uWallZ - rover.z);
+    float backSpan = max(0.0, voxel.z - wallEnd);
+    float wallSpan = max(0.005, min(uWallThickness, voxel.z - max(uWallZ, rover.z)));
+    float totalSpan = max(1e-4, wallSpan + backSpan);
+
+    float rWall = horizDist * (frontSpan / max(totalDz, 1e-4));
+    for (int i = 0; i < 6; i++) {
+      float d1 = length(vec2(rWall, frontSpan));
+      float d2 = length(vec2(horizDist - rWall, totalSpan));
+      float sin1 = rWall / max(d1, 1e-5);
+      float sin2 = (horizDist - rWall) / max(d2, 1e-5);
+      float grad = (sin1 / uCAir) - (sin2 / (uCAir * nRel));
+      rWall = clamp(rWall - grad * 0.12, 0.0, horizDist);
+    }
+
+    float dAir = length(vec2(rWall, frontSpan)) + length(vec2(horizDist - rWall, backSpan));
+    float dWall = length(vec2((horizDist - rWall) * (wallSpan / totalSpan), wallSpan));
+    return 2.0 * ((dAir / uCAir) + (dWall / uCWall)) + baseDelay;
+  }
+
+  void main() {
+    vec2 uv = gl_FragCoord.xy / vec2(float(uGridDim.x), float(uGridDim.y * uGridDim.z));
+    vec2 prevComplex = texture(uAccumVoxelTex, uv).rg;
+    vec3 voxelPos = uvToVoxelWorld(uv);
+    vec3 toVoxel = voxelPos - uRoverPos;
+    float dist = length(toVoxel);
+    vec3 dir = toVoxel / max(dist, 1e-5);
+    float cosAngle = dot(dir, normalize(uTurretDir));
+
+    if (cosAngle < uCosHalfBeam) {
+      fragColor = vec4(prevComplex, 0.0, 1.0);
+      return;
+    }
+
+    float normAng = clamp((1.0 - cosAngle) / max(1.0 - uCosHalfBeam, 1e-4), 0.0, 1.0);
+    float apodization = 0.5 + 0.5 * cos(3.14159265 * normAng);
+    float mediumGain = (voxelPos.z > uWallZ) ? (1.0 / sqrt(max(uTransCoeff, 0.08))) : 1.0;
+    float beamWeight = apodization * mediumGain * clamp(dist * 0.65, 0.35, 2.2) * 0.22;
+
+    float tau = computeRefractedTau(uRoverPos, voxelPos);
+    float sampleIdx = (tau * uSampleRate) / uProfileSamples;
+    if (sampleIdx < 0.0 || sampleIdx >= 1.0) {
+      fragColor = vec4(prevComplex, 0.0, 1.0);
+      return;
+    }
+
+    vec2 echoIQ = texture(uRangeProfileTex, vec2(sampleIdx, 0.5)).rg;
+    float phase = TWO_PI * uCenterFreq * tau;
+    vec2 phasor = vec2(cos(phase), sin(phase));
+    vec2 focusedSample = vec2(
+      echoIQ.x * phasor.x - echoIQ.y * phasor.y,
+      echoIQ.x * phasor.y + echoIQ.y * phasor.x
+    );
+    fragColor = vec4(prevComplex + beamWeight * focusedSample, 0.0, 1.0);
+  }`;
+
+  // Pass 3: Coherent Change Detection (CCD), Doppler Velocity & Target Detection Confidence Shader
+  // Channel layout: R = motionEnergy, G = confidence [0..1], B = radialVel [-2.5..2.5], A = opacity [0..1]
+  const CCD_FRAG = `#version 300 es
+  precision highp float;
+  uniform sampler2D uCurrentSweepTex;
+  uniform sampler2D uPrevSweepTex;
+  uniform sampler2D uPrevSplatTex;
+  uniform float uClutterAlpha;
+  uniform float uCfarThreshold;
+  uniform float uFadeDecay;
+  uniform float uSensitivity;
+  uniform float uCAir;
+  uniform float uCenterFreq;
+  uniform float uSweepIntervalSec;
+  out vec4 fragSplat;
+  const float PI = 3.14159265359;
+
+  void main() {
+    ivec2 coord = ivec2(gl_FragCoord.xy);
+    vec2 In   = texelFetch(uCurrentSweepTex, coord, 0).rg;
+    vec2 In_1 = texelFetch(uPrevSweepTex, coord, 0).rg;
+    vec4 prevSplat = texelFetch(uPrevSplatTex, coord, 0);
+
+    vec2 diff = In - uClutterAlpha * In_1;
+    float motionEnergy = dot(diff, diff) * uSensitivity;
+    float focusMag = length(In);
+
+    vec2 crossProd = vec2(
+      In.x * In_1.x + In.y * In_1.y,
+      In.y * In_1.x - In.x * In_1.y
+    );
+    float deltaPhase = atan(crossProd.y, crossProd.x);
+    float radialVel = (uCAir * deltaPhase) / (4.0 * PI * uCenterFreq * max(uSweepIntervalSec, 1e-3));
+    radialVel = clamp(radialVel, -2.5, 2.5);
+
+    float activeTrigger = step(uCfarThreshold, motionEnergy);
+    float instOpacity = activeTrigger * clamp(motionEnergy * 1.15, 0.0, 1.0);
+    float newOpacity = max(prevSplat.a * uFadeDecay, instOpacity);
+
+    float snrRatio = motionEnergy / max(uCfarThreshold, 1e-4);
+    float focusScore = clamp(focusMag * 1.8, 0.0, 1.0);
+    float instConfidence = activeTrigger * clamp(0.45 * clamp((snrRatio - 1.0) / 2.2, 0.0, 1.0) + 0.55 * focusScore, 0.0, 1.0);
+    float newConfidence = max(prevSplat.g * pow(uFadeDecay, 0.75), instConfidence);
+
+    fragSplat = vec4(motionEnergy, newConfidence, radialVel, newOpacity);
+  }`;
+
+  // Pass 4: EWA 3D Gaussian Splatting Vertex Shader
+  const SPLAT_VERT = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec2 aQuad;
+  uniform sampler2D uSplatTex;
+  uniform sampler2D uLossTex;
+  uniform ivec3 uGridDim;
+  uniform vec3 uGridMin;
+  uniform vec3 uGridMax;
+  uniform mat4 uView;
+  uniform mat4 uProj;
+  uniform vec2 uViewport;
+  uniform float uFocalX;
+  uniform float uFocalY;
+  uniform int uSplatMode;
+  uniform float uLossOpacity;
+  uniform float uWaveCoupling;
+  uniform float uShowDetSplats;
+  uniform float uSimTime;
+  uniform float uWallZ;
+  uniform float uWallThickness;
+
+  out vec2 vPixelOffset;
+  out vec3 vConic;
+  out vec4 vColor;
+  out float vIsDetection;
+  out float vPulsePhase;
+
+  void main() {
+    int vx = gl_InstanceID % uGridDim.x;
+    int yz = gl_InstanceID / uGridDim.x;
+    int vy = yz % uGridDim.y;
+    int vz = yz / uGridDim.y;
+
+    vec4 ccd  = texelFetch(uSplatTex, ivec2(vx, yz), 0);
+    vec4 loss = texelFetch(uLossTex,  ivec2(vx, yz), 0);
+
+    vec3 normCoord = (vec3(vx, vy, vz) + 0.5) / vec3(uGridDim);
+    vec3 worldCenter = mix(uGridMin, uGridMax, normCoord);
+
+    // ccd.r = motionEnergy, ccd.g = confidence, ccd.b = radialVel, ccd.a = opacity
+    float confidence = ccd.g;
+    float radialVel  = ccd.b;
+    float opacity    = ccd.a;
+
+    bool isBehindWall = worldCenter.z >= uWallZ;
+    bool isDetectedTarget = isBehindWall && (confidence >= 0.34) && (opacity > 0.14);
+    bool isMotionSplat = isBehindWall && (opacity > 0.06);
+
+    float etherLoss = loss.r;
+    float matLoss   = loss.g;
+    float cumDissip = loss.a;
+    float wavePhaseVal = (loss.b - 0.5) * 2.0;
+    float waveMag = abs(wavePhaseVal);
+    float totalLoss = max(max(etherLoss, matLoss), cumDissip * 0.85);
+    float lossScale = (uSplatMode == 3) ? (uLossOpacity * 0.28) : uLossOpacity;
+
+    bool renderDetection = false;
+    bool renderMotion    = false;
+    bool renderLoss      = false;
+
+    if (uSplatMode == 0) {
+      renderDetection = isDetectedTarget && (uShowDetSplats > 0.5);
+      renderMotion    = isMotionSplat && !renderDetection;
+      renderLoss      = (!isMotionSplat) && ((totalLoss > 0.015) || (waveMag > 0.03)) && (lossScale > 0.005);
+    } else if (uSplatMode == 1) {
+      renderDetection = isDetectedTarget && (uShowDetSplats > 0.5);
+      renderLoss      = (lossScale > 0.005);
+    } else if (uSplatMode == 2) {
+      renderDetection = isDetectedTarget && (uShowDetSplats > 0.5);
+    } else if (uSplatMode == 3) {
+      renderDetection = isDetectedTarget && (uShowDetSplats > 0.5);
+      renderMotion    = isMotionSplat && !renderDetection;
+      renderLoss      = (!isMotionSplat) && (totalLoss > 0.03) && (lossScale > 0.005);
+    } else if (uSplatMode == 4) {
+      renderLoss      = ((totalLoss > 0.015) || (waveMag > 0.02)) && (lossScale > 0.005);
+    } else if (uSplatMode == 5) {
+      if (worldCenter.x < 0.0) {
+        renderLoss = ((totalLoss > 0.015) || (waveMag > 0.02)) && (lossScale > 0.005);
+      } else {
+        renderDetection = isDetectedTarget && (uShowDetSplats > 0.5);
+        renderMotion = isMotionSplat && !renderDetection;
+      }
+    }
+
+    if (!renderDetection && !renderMotion && !renderLoss) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+
+    vec3 scale3D;
+    vec4 splatCol;
+    float pulse = 0.85 + 0.25 * sin(uSimTime * 6.5 + float(vx + vy + vz) * 0.7);
+    float isDetFlag = 0.0;
+    vPulsePhase = pulse;
+
+    if (renderDetection) {
+      isDetFlag = 1.0;
+      float detBoost = clamp(confidence, 0.35, 1.0);
+      float expand = mix(0.068, 0.135, detBoost) * (0.92 + 0.14 * pulse);
+      scale3D = vec3(expand, expand * 1.15, expand * 0.82);
+
+      vec3 detCore = radialVel >= 0.05
+        ? vec3(0.14, 0.98, 0.86)
+        : (radialVel <= -0.05 ? vec3(1.00, 0.42, 0.32) : vec3(0.24, 0.96, 0.62));
+      vec3 brightHighlight = vec3(0.92, 1.00, 0.96);
+      vec3 rgb = mix(detCore, brightHighlight, 0.32 * clamp(detBoost * pulse, 0.0, 1.0));
+      splatCol = vec4(rgb, clamp(0.72 + 0.26 * detBoost, 0.65, 0.98));
+    } else if (renderMotion) {
+      float act = clamp(opacity, 0.0, 1.0);
+      scale3D = vec3(mix(0.036, 0.085, act), mix(0.036, 0.080, act), mix(0.026, 0.058, act));
+
+      vec3 approachCol = vec3(0.08, 0.92, 0.98);
+      vec3 recedeCol   = vec3(0.98, 0.25, 0.42);
+      vec3 neutralCol  = vec3(0.18, 0.94, 0.68);
+      float velNorm = clamp(radialVel * 1.65, -1.0, 1.0);
+      vec3 rgb = velNorm >= 0.0
+        ? mix(neutralCol, approachCol, velNorm)
+        : mix(neutralCol, recedeCol, -velNorm);
+      splatCol = vec4(rgb, clamp(act * 0.85, 0.0, 0.92));
+    } else {
+      float mag = clamp(max(totalLoss, cumDissip * 0.75 + waveMag * 0.35), 0.05, 1.0);
+      bool inWall = (worldCenter.z >= uWallZ) && (worldCenter.z <= uWallZ + uWallThickness);
+      float waveExpand = 0.85 + 0.30 * waveMag * clamp(uWaveCoupling, 0.4, 1.8);
+      scale3D = inWall
+        ? vec3(0.084 * waveExpand, 0.084 * waveExpand, 0.036)
+        : vec3(0.074 * waveExpand, 0.074 * waveExpand, 0.074 * waveExpand);
+
+      vec3 etherCol = vec3(0.50, 0.32, 0.96);
+      vec3 matCol   = vec3(0.98, 0.62, 0.08);
+      vec3 waveCrestCol = vec3(0.14, 0.86, 0.98);
+      float matRatio = clamp(matLoss / max(etherLoss + matLoss, 1e-4), 0.0, 1.0);
+      vec3 dissipCol = mix(etherCol, matCol, smoothstep(0.20, 0.78, matRatio));
+      vec3 rgb = mix(dissipCol, waveCrestCol, clamp(waveMag * 0.42, 0.0, 0.55));
+      float baseAlpha = (uSplatMode == 1) ? max(0.06, mag * 0.42) : mag * 0.36;
+      float alpha = clamp(baseAlpha * lossScale, 0.02, 0.64);
+      splatCol = vec4(rgb, alpha);
+    }
+
+    vec4 viewCenter4 = uView * vec4(worldCenter, 1.0);
+    float zCam = max(0.15, -viewCenter4.z);
+    if (zCam < 0.2) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+
+    mat3 S = mat3(
+      scale3D.x, 0.0, 0.0,
+      0.0, scale3D.y, 0.0,
+      0.0, 0.0, scale3D.z
+    );
+    mat3 R = mat3(1.0);
+    mat3 M = R * S;
+    mat3 Sigma3D = M * transpose(M);
+
+    mat3 W = mat3(uView);
+    mat3 J = mat3(
+      uFocalX / zCam, 0.0, -(uFocalX * viewCenter4.x) / (zCam * zCam),
+      0.0, uFocalY / zCam, -(uFocalY * viewCenter4.y) / (zCam * zCam),
+      0.0, 0.0, 0.0
+    );
+    mat3 cov2D = J * W * Sigma3D * transpose(W) * transpose(J);
+
+    float a = cov2D[0][0] + 0.35;
+    float b = cov2D[0][1];
+    float c = cov2D[1][1] + 0.35;
+    float det = max(a * c - b * b, 1e-4);
+    float invDet = 1.0 / det;
+    vec3 conic = vec3(c * invDet, -2.0 * b * invDet, a * invDet);
+
+    float mid = 0.5 * (a + c);
+    float radiusPx = clamp(sqrt(max(0.25, mid + sqrt(max(0.0, mid * mid - det)))) * 2.5, 2.5, 96.0);
+
+    vec4 clipCenter = uProj * viewCenter4;
+    vec2 ndcCenter = clipCenter.xy / clipCenter.w;
+    vec2 offsetPx = aQuad * radiusPx;
+    vec2 ndcPos = ndcCenter + (offsetPx * 2.0) / uViewport;
+
+    vPixelOffset = offsetPx;
+    vConic = conic;
+    vColor = splatCol;
+    vIsDetection = isDetFlag;
+    gl_Position = vec4(ndcPos, clipCenter.z / clipCenter.w, 1.0);
+  }`;
+
+  const SPLAT_FRAG = `#version 300 es
+  precision highp float;
+  in vec2 vPixelOffset;
+  in vec3 vConic;
+  in vec4 vColor;
+  in float vIsDetection;
+  in float vPulsePhase;
+  out vec4 outColor;
+
+  void main() {
+    vec2 d = vPixelOffset;
+    float power = -0.5 * (vConic.x * d.x * d.x + vConic.y * d.x * d.y + vConic.z * d.y * d.y);
+    if (power > 0.0) power = 0.0;
+    float gauss = exp(power);
+    if (gauss < 0.015) discard;
+
+    float alpha = vColor.a * gauss;
+    vec3 rgb = vColor.rgb;
+
+    if (vIsDetection > 0.5) {
+      float core = exp(power * 2.4);
+      float ring = exp(-pow((sqrt(max(0.0, -power)) - 1.15) * 3.2, 2.0)) * 0.45 * vPulsePhase;
+      rgb = mix(rgb, vec3(1.0, 1.0, 0.98), clamp(core * 0.55, 0.0, 0.65)) + vec3(0.25, 0.95, 0.80) * ring;
+      alpha = clamp(alpha * (0.92 + 0.32 * core) + ring * 0.25, 0.0, 0.99);
+    }
+
+    outColor = vec4(rgb * alpha, alpha);
+  }`;
+
+  const LINE_VERT = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec4 aCol;
+  uniform mat4 uViewProj;
+  out vec4 vCol;
+  void main() {
+    vCol = aCol;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }`;
+
+  const LINE_FRAG = `#version 300 es
+  precision highp float;
+  in vec4 vCol;
+  out vec4 outColor;
+  void main() { outColor = vec4(vCol.rgb * vCol.a, vCol.a); }`;
+
+  function compileProgram(vsSrc, fsSrc) {
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, vsSrc);
+    gl.compileShader(vs);
+    if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(vs));
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, fsSrc);
+    gl.compileShader(fs);
+    if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(fs));
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+
+  const progLossField = compileProgram(QUAD_VERT, LOSS_FIELD_FRAG);
+  const progBackproject = compileProgram(QUAD_VERT, BACKPROJECT_FRAG);
+  const progCcd = compileProgram(QUAD_VERT, CCD_FRAG);
+  const progSplat = compileProgram(SPLAT_VERT, SPLAT_FRAG);
+  const progLine = compileProgram(LINE_VERT, LINE_FRAG);
+
+  function createFloatTex(w, h, internalFormat, linear = false) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    const fmt = internalFormat === 'RG32F' ? gl.RG : gl.RGBA;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl[internalFormat], w, h, 0, fmt, gl.FLOAT, null);
+    const filter = linear ? gl.LINEAR : gl.NEAREST;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  function createFbo(tex) {
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return fbo;
+  }
+
+  const accumTex = [createFloatTex(TEX_W, TEX_H, 'RG32F'), createFloatTex(TEX_W, TEX_H, 'RG32F')];
+  const accumFbo = [createFbo(accumTex[0]), createFbo(accumTex[1])];
+  let prevSweepTex = createFloatTex(TEX_W, TEX_H, 'RG32F');
+  const splatTex = [createFloatTex(TEX_W, TEX_H, 'RGBA32F'), createFloatTex(TEX_W, TEX_H, 'RGBA32F')];
+  const splatFbo = [createFbo(splatTex[0]), createFbo(splatTex[1])];
+  const lossTex = [createFloatTex(TEX_W, TEX_H, 'RGBA32F'), createFloatTex(TEX_W, TEX_H, 'RGBA32F')];
+  const lossFbo = [createFbo(lossTex[0]), createFbo(lossTex[1])];
+  const rangeProfileTex = createFloatTex(PROFILE_SAMPLES, 1, 'RG32F', true);
+
+  const profileBuffer = new Float32Array(PROFILE_SAMPLES * 2);
+  const envelopeBuffer = new Float32Array(PROFILE_SAMPLES);
+  const ccdReadout = new Float32Array(TEX_W * TEX_H * 4);
+  const lossReadout = new Float32Array(TEX_W * TEX_H * 4);
+
+  let pingIdx = 0;
+  let splatIdx = 0;
+  let lossIdx = 0;
+  let lastSweepTime = performance.now();
+
+  const quadVao = gl.createVertexArray();
+  const splatVao = gl.createVertexArray();
+  gl.bindVertexArray(splatVao);
+  const quadBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  const lineVao = gl.createVertexArray();
+  const lineBuf = gl.createBuffer();
+
+  function updateDetectionHud() {
+    const banner = document.getElementById('det-banner');
+    const statusText = document.getElementById('det-status-text');
+    const errEl = document.getElementById('hud-err');
+
+    if (state.detections.length > 0) {
+      banner.className = 'detected';
+      const primary = state.detections[0];
+      const countStr = state.detections.length > 1 ? ` [${state.detections.length} LOCKS]` : ' [LOCKED]';
+      const velStr = `${primary.vel >= 0 ? '+' : ''}${primary.vel.toFixed(2)} m/s`;
+      statusText.textContent = `TARGET DETECTED${countStr} · (${primary.x.toFixed(2)}, ${primary.z.toFixed(2)}m) · v=${velStr} · SNR ${primary.snrDb.toFixed(1)}dB`;
+      const errM = Math.hypot(primary.x - state.targetPos[0], primary.z - state.targetPos[2]);
+      errEl.textContent = `${(errM * 100).toFixed(1)} cm`;
+      if (!state.wasLocked) playSonarChime(1240, 0.14);
+      state.wasLocked = true;
+    } else {
+      banner.className = 'scanning';
+      statusText.textContent = 'NO TARGET DETECTED · SCANNING APERTURE';
+      errEl.textContent = '--';
+      state.wasLocked = false;
+    }
+  }
+
+  function clearAll() {
+    gl.clearColor(0, 0, 0, 0);
+    for (const f of [...accumFbo, ...splatFbo, ...lossFbo]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    state.pingCount = 0;
+    state.apertureHistory = [];
+    state.detections = [];
+    state.wasLocked = false;
+    state.interactingVoxelCount = 0;
+    state.cumDissipatedEnergy = 0;
+    ccdReadout.fill(0);
+    lossReadout.fill(0);
+    updateDetectionHud();
+  }
+  clearAll();
+
+  function addGaussianScatterer(pos, amp, sigmaScale = 1.0) {
+    const tau = solveSnellTauCPU([state.roverX, -0.15, ROVER_Z], pos);
+    const centerSample = tau * SAMPLE_RATE;
+    const sigmaT = (0.42 / BANDWIDTH) * sigmaScale;
+    const halfSpan = Math.ceil(4.2 * sigmaT * SAMPLE_RATE);
+    const start = Math.max(0, Math.floor(centerSample - halfSpan));
+    const end = Math.min(PROFILE_SAMPLES - 1, Math.ceil(centerSample + halfSpan));
+    const phase = -2.0 * Math.PI * CENTER_FREQ * tau;
+    const cosP = Math.cos(phase);
+    const sinP = Math.sin(phase);
+
+    for (let s = start; s <= end; s++) {
+      const dt = (s / SAMPLE_RATE) - tau;
+      const env = amp * Math.exp(-0.5 * (dt / sigmaT) * (dt / sigmaT));
+      profileBuffer[s * 2] += env * cosP;
+      profileBuffer[s * 2 + 1] += env * sinP;
+    }
+  }
+
+  function synthesizeEcho(roverPos) {
+    profileBuffer.fill(0);
+    const snrLinear = Math.pow(10, state.snrDb / 10);
+    const noiseSigma = Math.sqrt(0.015 / Math.max(snrLinear, 0.25));
+
+    const wallReflAmp = 1.85 * Math.sqrt(Math.max(0.05, state.wallReflect));
+    for (let wx = -1.5; wx <= 1.5; wx += 0.30) {
+      addGaussianScatterer([wx, -0.15, WALL_Z], wallReflAmp * 0.45, 0.95);
+    }
+
+    const rearGain = Math.sqrt(Math.max(0.08, state.transCoeff));
+    addGaussianScatterer(state.staticPos, 0.42 * rearGain, 1.0);
+
+    const t1 = state.targetPos;
+    addGaussianScatterer([t1[0], t1[1], t1[2]], 0.95 * rearGain, 1.05);
+    addGaussianScatterer([t1[0] - 0.11, t1[1] - 0.14, t1[2] + 0.04], 0.46 * rearGain, 0.9);
+    addGaussianScatterer([t1[0] + 0.11, t1[1] + 0.12, t1[2] - 0.03], 0.44 * rearGain, 0.9);
+
+    if (state.secondTarget) {
+      const t2 = state.target2Pos;
+      addGaussianScatterer([t2[0], t2[1], t2[2]], 0.85 * rearGain, 1.05);
+      addGaussianScatterer([t2[0] + 0.10, t2[1] - 0.10, t2[2] + 0.04], 0.40 * rearGain, 0.9);
+    }
+
+    for (let s = 0; s < PROFILE_SAMPLES; s++) {
+      const u1 = Math.max(1e-6, Math.random());
+      const u2 = Math.random();
+      const mag = noiseSigma * Math.sqrt(-2.0 * Math.log(u1));
+      const ang = 2.0 * Math.PI * u2;
+      profileBuffer[s * 2] += mag * Math.cos(ang);
+      profileBuffer[s * 2 + 1] += mag * Math.sin(ang);
+      envelopeBuffer[s] = Math.hypot(profileBuffer[s * 2], profileBuffer[s * 2 + 1]);
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, rangeProfileTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PROFILE_SAMPLES, 1, gl.RG, gl.FLOAT, profileBuffer);
+  }
+
+  function extractDetectedObjects() {
+    const nx = GRID_DIM[0], ny = GRID_DIM[1], nz = GRID_DIM[2];
+    const visited = new Uint8Array(TOTAL_VOXELS);
+    const clusters = [];
+
+    function idx3(x, y, z) {
+      return x + nx * (y + ny * z);
+    }
+
+    for (let z = 0; z < nz; z++) {
+      for (let y = 0; y < ny; y++) {
+        for (let x = 0; x < nx; x++) {
+          const startIdx = idx3(x, y, z);
+          if (visited[startIdx]) continue;
+          const worldZ = GRID_MIN[2] + ((z + 0.5) / nz) * (GRID_MAX[2] - GRID_MIN[2]);
+          const opacity = ccdReadout[startIdx * 4 + 3];
+          const conf = ccdReadout[startIdx * 4 + 1];
+
+          if (worldZ < WALL_Z + 0.05 || opacity < 0.24 || conf < 0.34) {
+            visited[startIdx] = 1;
+            continue;
+          }
+
+          const queue = [[x, y, z]];
+          visited[startIdx] = 1;
+          let sumW = 0, sumX = 0, sumY = 0, sumZ = 0, sumVelW = 0, peakEnergy = 0, peakConf = 0;
+          let minX = x, maxX = x, minY = y, maxY = y, minZ = z, maxZ = z;
+          let voxelCount = 0;
+
+          while (queue.length > 0) {
+            const [cx, cy, cz] = queue.shift();
+            const cIdx = idx3(cx, cy, cz);
+            const energy = ccdReadout[cIdx * 4];
+            const cConf = ccdReadout[cIdx * 4 + 1];
+            const vel = ccdReadout[cIdx * 4 + 2];
+            const op = ccdReadout[cIdx * 4 + 3];
+            const weight = Math.max(0.05, op * (0.5 + cConf));
+
+            const wx = GRID_MIN[0] + ((cx + 0.5) / nx) * (GRID_MAX[0] - GRID_MIN[0]);
+            const wy = GRID_MIN[1] + ((cy + 0.5) / ny) * (GRID_MAX[1] - GRID_MIN[1]);
+            const wz = GRID_MIN[2] + ((cz + 0.5) / nz) * (GRID_MAX[2] - GRID_MIN[2]);
+
+            sumW += weight;
+            sumX += wx * weight;
+            sumY += wy * weight;
+            sumZ += wz * weight;
+            sumVelW += vel * weight;
+            peakEnergy = Math.max(peakEnergy, energy);
+            peakConf = Math.max(peakConf, cConf);
+            voxelCount++;
+
+            if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+            if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+            if (cz < minZ) minZ = cz; if (cz > maxZ) maxZ = cz;
+
+            for (let dz = -1; dz <= 1; dz++) {
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0 && dz === 0) continue;
+                  const nxx = cx + dx, nyy = cy + dy, nzz = cz + dz;
+                  if (nxx < 0 || nxx >= nx || nyy < 0 || nyy >= ny || nzz < 0 || nzz >= nz) continue;
+                  const nIdx = idx3(nxx, nyy, nzz);
+                  if (visited[nIdx]) continue;
+                  const nZ = GRID_MIN[2] + ((nzz + 0.5) / nz) * (GRID_MAX[2] - GRID_MIN[2]);
+                  if (nZ >= WALL_Z + 0.05 && ccdReadout[nIdx * 4 + 3] >= 0.20) {
+                    visited[nIdx] = 1;
+                    queue.push([nxx, nyy, nzz]);
+                  }
+                }
+              }
+            }
+          }
+
+          if (voxelCount >= 2 && peakConf >= 0.36) {
+            const pad = 0.08;
+            clusters.push({
+              x: sumX / sumW,
+              y: sumY / sumW,
+              z: sumZ / sumW,
+              vel: sumVelW / sumW,
+              voxels: voxelCount,
+              confidence: peakConf,
+              snrDb: 10.0 * Math.log10(Math.max(1.2, peakEnergy / Math.max(state.cfarThreshold, 0.02))),
+              minBox: [
+                GRID_MIN[0] + (minX / nx) * (GRID_MAX[0] - GRID_MIN[0]) - pad,
+                GRID_MIN[1] + (minY / ny) * (GRID_MAX[1] - GRID_MIN[1]) - pad,
+                GRID_MIN[2] + (minZ / nz) * (GRID_MAX[2] - GRID_MIN[2]) - pad
+              ],
+              maxBox: [
+                GRID_MIN[0] + ((maxX + 1) / nx) * (GRID_MAX[0] - GRID_MIN[0]) + pad,
+                GRID_MIN[1] + ((maxY + 1) / ny) * (GRID_MAX[1] - GRID_MIN[1]) + pad,
+                GRID_MIN[2] + ((maxZ + 1) / nz) * (GRID_MAX[2] - GRID_MIN[2]) + pad
+              ]
+            });
+          }
+        }
+      }
+    }
+
+    clusters.sort((a, b) => b.confidence * b.voxels - a.confidence * a.voxels);
+    state.detections = clusters.slice(0, 4);
+    updateDetectionHud();
+  }
+
+  function finalizeSweep() {
+    const now = performance.now();
+    const dtSec = Math.max((now - lastSweepTime) / 1000, 1e-3);
+    lastSweepTime = now;
+
+    const currentComplexTex = accumTex[pingIdx];
+    const srcSplat = splatIdx;
+    const dstSplat = 1 - splatIdx;
+
+    gl.bindVertexArray(quadVao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, splatFbo[dstSplat]);
+    gl.viewport(0, 0, TEX_W, TEX_H);
+    gl.useProgram(progCcd);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, currentComplexTex);
+    gl.uniform1i(gl.getUniformLocation(progCcd, 'uCurrentSweepTex'), 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, prevSweepTex);
+    gl.uniform1i(gl.getUniformLocation(progCcd, 'uPrevSweepTex'), 1);
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, splatTex[srcSplat]);
+    gl.uniform1i(gl.getUniformLocation(progCcd, 'uPrevSplatTex'), 2);
+
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uClutterAlpha'), 0.99);
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uCfarThreshold'), state.cfarThreshold);
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uSensitivity'), state.sensitivity);
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uFadeDecay'), Math.exp(-dtSec / Math.max(0.05, state.fadeDelaySec)));
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uCAir'), C_AIR);
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uCenterFreq'), CENTER_FREQ);
+    gl.uniform1f(gl.getUniformLocation(progCcd, 'uSweepIntervalSec'), dtSec);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.readPixels(0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, ccdReadout);
+    let activeCount = 0;
+    for (let i = 3; i < ccdReadout.length; i += 4) {
+      if (ccdReadout[i] > 0.16) activeCount++;
+    }
+    state.activeVoxelCount = activeCount;
+    extractDetectedObjects();
+
+    const recycledTex = prevSweepTex;
+    prevSweepTex = currentComplexTex;
+    accumTex[pingIdx] = recycledTex;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, accumFbo[pingIdx]);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, recycledTex, 0);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    splatIdx = dstSplat;
+  }
+
+  function stepApertureStation(roverPos) {
+    synthesizeEcho(roverPos);
+
+    const cosHalfBeam = Math.cos((state.beamwidthDeg * 0.5 * Math.PI) / 180);
+
+    const prevLoss = lossIdx;
+    const nextLoss = 1 - lossIdx;
+    gl.bindVertexArray(quadVao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lossFbo[nextLoss]);
+    gl.viewport(0, 0, TEX_W, TEX_H);
+    gl.useProgram(progLossField);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, lossTex[prevLoss]);
+    gl.uniform1i(gl.getUniformLocation(progLossField, 'uPrevLossTex'), 0);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uRoverPos'), roverPos);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uTurretDir'), [0, 0.04, 1]);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uCosHalfBeam'), cosHalfBeam);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uWallZ'), WALL_Z);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uWallThickness'), state.wallThickness);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uCAir'), C_AIR);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uCWall'), state.cWall);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uCenterFreq'), CENTER_FREQ);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uZAir'), Z_AIR);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uZWall'), state.zWall);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uAlphaAir'), ALPHA_AIR);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uAlphaWall'), state.alphaWall);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uSimTime'), state.simTime);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uWaveCoupling'), state.waveCoupling);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uCumDecay'), 0.994);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uStaticPos'), state.staticPos);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uTargetPos'), state.targetPos);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uTarget2Pos'), state.target2Pos);
+    gl.uniform1f(gl.getUniformLocation(progLossField, 'uHasTarget2'), state.secondTarget ? 1.0 : 0.0);
+    gl.uniform3iv(gl.getUniformLocation(progLossField, 'uGridDim'), GRID_DIM);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uGridMin'), GRID_MIN);
+    gl.uniform3fv(gl.getUniformLocation(progLossField, 'uGridMax'), GRID_MAX);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    lossIdx = nextLoss;
+
+    gl.readPixels(0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, lossReadout);
+    let interactingCount = 0;
+    let sumCumDissip = 0;
+    let sumEther = 0;
+    let sumMat = 0;
+    for (let i = 0; i < TOTAL_VOXELS; i++) {
+      const eLoss = lossReadout[i * 4];
+      const mLoss = lossReadout[i * 4 + 1];
+      const waveAmp = Math.abs((lossReadout[i * 4 + 2] - 0.5) * 2.0);
+      const cumD = lossReadout[i * 4 + 3];
+      if (eLoss > 0.02 || mLoss > 0.02 || waveAmp > 0.04) interactingCount++;
+      sumCumDissip += cumD;
+      sumEther += eLoss;
+      sumMat += mLoss;
+    }
+    state.interactingVoxelCount = interactingCount;
+    state.cumDissipatedEnergy = sumCumDissip / TOTAL_VOXELS;
+
+    const detShare = Math.min(45, state.detections.length * 14 + state.activeVoxelCount * 0.25);
+    const remShare = Math.max(10, 100 - detShare);
+    const eNorm = sumEther + sumMat > 1e-4 ? sumEther / (sumEther + sumMat) : 0.5;
+    const etherPct = Math.round(remShare * eNorm);
+    const matPct = Math.max(5, Math.round(remShare * (1.0 - eNorm)));
+    const wavePct = Math.max(5, 100 - etherPct - matPct);
+    document.getElementById('bar-ether').style.width = `${etherPct}%`;
+    document.getElementById('bar-mat').style.width = `${matPct}%`;
+    document.getElementById('bar-target').style.width = `${wavePct}%`;
+    document.getElementById('txt-ether-pct').textContent = `Ether ${etherPct}%`;
+    document.getElementById('txt-mat-pct').textContent = `Wall ${matPct}%`;
+    document.getElementById('txt-wave-pct').textContent = `Wave/Det ${wavePct}%`;
+
+    const src = pingIdx;
+    const dst = 1 - pingIdx;
+    gl.bindVertexArray(quadVao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, accumFbo[dst]);
+    gl.viewport(0, 0, TEX_W, TEX_H);
+    gl.useProgram(progBackproject);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, accumTex[src]);
+    gl.uniform1i(gl.getUniformLocation(progBackproject, 'uAccumVoxelTex'), 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, rangeProfileTex);
+    gl.uniform1i(gl.getUniformLocation(progBackproject, 'uRangeProfileTex'), 1);
+
+    gl.uniform3fv(gl.getUniformLocation(progBackproject, 'uRoverPos'), roverPos);
+    gl.uniform3fv(gl.getUniformLocation(progBackproject, 'uTurretDir'), [0, 0.04, 1]);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uCosHalfBeam'), cosHalfBeam);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uWallZ'), WALL_Z);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uWallThickness'), state.wallThickness);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uCAir'), C_AIR);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uCWall'), state.cWall);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uCenterFreq'), CENTER_FREQ);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uSampleRate'), SAMPLE_RATE);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uUsbDelaySec'), state.usbDelaySec);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uCalibOffsetSec'), state.calibrationOffsetSec);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uProfileSamples'), PROFILE_SAMPLES);
+    gl.uniform1f(gl.getUniformLocation(progBackproject, 'uTransCoeff'), state.transCoeff);
+    gl.uniform3iv(gl.getUniformLocation(progBackproject, 'uGridDim'), GRID_DIM);
+    gl.uniform3fv(gl.getUniformLocation(progBackproject, 'uGridMin'), GRID_MIN);
+    gl.uniform3fv(gl.getUniformLocation(progBackproject, 'uGridMax'), GRID_MAX);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    pingIdx = dst;
+    state.pingCount++;
+
+    state.apertureHistory.push({
+      x: roverPos[0],
+      z: roverPos[2],
+      env: new Float32Array(envelopeBuffer)
+    });
+    if (state.apertureHistory.length > PINGS_PER_SWEEP) {
+      state.apertureHistory.shift();
+    }
+
+    if (state.pingCount >= PINGS_PER_SWEEP) {
+      finalizeSweep();
+      state.pingCount = 0;
+    }
+  }
+
+  // Matrix math helpers
+  function mat4Perspective(fov, aspect, near, far) {
+    const f = 1.0 / Math.tan(fov / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        out[j * 4 + i] = a[i] * b[j * 4] + a[4 + i] * b[j * 4 + 1] + a[8 + i] * b[j * 4 + 2] + a[12 + i] * b[j * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function pushSeg(verts, p1, p2, col, alpha = 0.9) {
+    verts.push(
+      p1[0], p1[1], p1[2], col[0], col[1], col[2], alpha,
+      p2[0], p2[1], p2[2], col[0], col[1], col[2], alpha
+    );
+  }
+
+  function pushBox(verts, bMin, bMax, col, alpha = 0.95) {
+    const [x0, y0, z0] = bMin;
+    const [x1, y1, z1] = bMax;
+    pushSeg(verts, [x0,y0,z0], [x1,y0,z0], col, alpha);
+    pushSeg(verts, [x1,y0,z0], [x1,y1,z0], col, alpha);
+    pushSeg(verts, [x1,y1,z0], [x0,y1,z0], col, alpha);
+    pushSeg(verts, [x0,y1,z0], [x0,y0,z0], col, alpha);
+
+    pushSeg(verts, [x0,y0,z1], [x1,y0,z1], col, alpha);
+    pushSeg(verts, [x1,y0,z1], [x1,y1,z1], col, alpha);
+    pushSeg(verts, [x1,y1,z1], [x0,y1,z1], col, alpha);
+    pushSeg(verts, [x0,y1,z1], [x0,y0,z1], col, alpha);
+
+    pushSeg(verts, [x0,y0,z0], [x0,y0,z1], col, alpha);
+    pushSeg(verts, [x1,y0,z0], [x1,y0,z1], col, alpha);
+    pushSeg(verts, [x1,y1,z0], [x1,y1,z1], col, alpha);
+    pushSeg(verts, [x0,y1,z0], [x0,y1,z1], col, alpha);
+  }
+
+  function renderScene(roverPos) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    const targetH = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.025, 0.04, 0.075, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    state.camYaw += (state.targetCamYaw - state.camYaw) * 0.14;
+    state.camPitch += (state.targetCamPitch - state.camPitch) * 0.14;
+    state.camDist += (state.targetCamDist - state.camDist) * 0.14;
+    state.camTarget[0] += (state.targetCamCenter[0] - state.camTarget[0]) * 0.14;
+    state.camTarget[1] += (state.targetCamCenter[1] - state.camTarget[1]) * 0.14;
+    state.camTarget[2] += (state.targetCamCenter[2] - state.camTarget[2]) * 0.14;
+
+    const center = state.camTarget;
+    const eye = [
+      center[0] + state.camDist * Math.cos(state.camPitch) * Math.sin(state.camYaw),
+      center[1] + state.camDist * Math.sin(state.camPitch),
+      center[2] + state.camDist * Math.cos(state.camPitch) * Math.cos(state.camYaw)
+    ];
+
+    const fovRad = Math.PI / 4;
+    const aspect = canvas.width / Math.max(1, canvas.height);
+    const proj = mat4Perspective(fovRad, aspect, 0.1, 35.0);
+    const view = mat4LookAt(eye, center, [0, 1, 0]);
+    const viewProj = mat4Mul(proj, view);
+
+    const lineVerts = [];
+    const floorY = -0.68;
+
+    for (let gx = -1.6; gx <= 1.61; gx += 0.4) {
+      pushSeg(lineVerts, [gx, floorY, -1.0], [gx, floorY, 2.55], [0.14, 0.20, 0.30], 0.45);
+    }
+    for (let gz = -1.0; gz <= 2.56; gz += 0.4) {
+      pushSeg(lineVerts, [-1.6, floorY, gz], [1.6, floorY, gz], [0.14, 0.20, 0.30], 0.45);
+    }
+
+    pushSeg(lineVerts, [TRACK_MIN_X, roverPos[1], roverPos[2]], [TRACK_MAX_X, roverPos[1], roverPos[2]], [0.22, 0.52, 0.78], 0.65);
+
+    if (state.showWall) {
+      const w0 = WALL_Z, w1 = WALL_Z + state.wallThickness;
+      const wx = 1.62, wy = 0.78;
+      pushBox(lineVerts, [-wx, -wy, w0], [wx, wy, w1], state.wallColor, 0.75);
+    }
+
+    pushBox(
+      lineVerts,
+      [roverPos[0] - 0.11, roverPos[1] - 0.07, roverPos[2] - 0.08],
+      [roverPos[0] + 0.11, roverPos[1] + 0.07, roverPos[2] + 0.08],
+      [0.22, 0.78, 0.98],
+      0.95
+    );
+
+    if (state.showCone) {
+      const halfRad = (state.beamwidthDeg * 0.5 * Math.PI) / 180;
+      const lenZ = 2.55 - roverPos[2];
+      const rCone = Math.tan(halfRad) * lenZ;
+      const coneCol = [0.22, 0.74, 0.97];
+      const corners = [
+        [roverPos[0] - rCone, roverPos[1] - rCone * 0.55, 2.55],
+        [roverPos[0] + rCone, roverPos[1] - rCone * 0.55, 2.55],
+        [roverPos[0] + rCone, roverPos[1] + rCone * 0.55, 2.55],
+        [roverPos[0] - rCone, roverPos[1] + rCone * 0.55, 2.55]
+      ];
+      for (let i = 0; i < 4; i++) {
+        pushSeg(lineVerts, roverPos, corners[i], coneCol, 0.38);
+        pushSeg(lineVerts, corners[i], corners[(i + 1) % 4], coneCol, 0.32);
+      }
+    }
+
+    if (state.showTruth) {
+      const t1 = state.targetPos;
+      const tc = [0.98, 0.80, 0.15];
+      pushSeg(lineVerts, [t1[0]-0.11, t1[1], t1[2]], [t1[0]+0.11, t1[1], t1[2]], tc, 0.95);
+      pushSeg(lineVerts, [t1[0], t1[1]-0.16, t1[2]], [t1[0], t1[1]+0.16, t1[2]], tc, 0.95);
+      pushSeg(lineVerts, [t1[0], t1[1], t1[2]-0.11], [t1[0], t1[1], t1[2]+0.11], tc, 0.95);
+      pushSeg(lineVerts, [t1[0], t1[1]-0.16, t1[2]], [t1[0], floorY, t1[2]], tc, 0.45);
+
+      if (state.secondTarget) {
+        const t2 = state.target2Pos;
+        const t2c = [0.98, 0.56, 0.18];
+        pushSeg(lineVerts, [t2[0]-0.10, t2[1], t2[2]], [t2[0]+0.10, t2[1], t2[2]], t2c, 0.9);
+        pushSeg(lineVerts, [t2[0], t2[1]-0.14, t2[2]], [t2[0], t2[1]+0.14, t2[2]], t2c, 0.9);
+        pushSeg(lineVerts, [t2[0], t2[1], t2[2]-0.10], [t2[0], t2[1], t2[2]+0.10], t2c, 0.9);
+      }
+
+      const st = state.staticPos;
+      const sc = [0.55, 0.62, 0.72];
+      pushBox(lineVerts, [st[0]-0.11, st[1]-0.11, st[2]-0.11], [st[0]+0.11, st[1]+0.11, st[2]+0.11], sc, 0.55);
+    }
+
+    if (state.showReticle) {
+      for (const det of state.detections) {
+        const lockCol = det.vel >= 0.05 ? [0.16, 0.98, 0.72] : [0.34, 0.95, 0.88];
+        pushBox(lineVerts, det.minBox, det.maxBox, lockCol, 0.96);
+        pushSeg(lineVerts, [det.x, det.minBox[1], det.z], [det.x, floorY, det.z], lockCol, 0.65);
+      }
+    }
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const focalY = canvas.height / (2.0 * Math.tan(fovRad * 0.5));
+    const focalX = focalY;
+    const modeMap = { combined: 0, wavefield: 1, detections: 2, highlight: 3, loss: 4, cutaway: 5 };
+
+    gl.useProgram(progSplat);
+    gl.bindVertexArray(splatVao);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, splatTex[splatIdx]);
+    gl.uniform1i(gl.getUniformLocation(progSplat, 'uSplatTex'), 0);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, lossTex[lossIdx]);
+    gl.uniform1i(gl.getUniformLocation(progSplat, 'uLossTex'), 1);
+
+    gl.uniform3iv(gl.getUniformLocation(progSplat, 'uGridDim'), GRID_DIM);
+    gl.uniform3fv(gl.getUniformLocation(progSplat, 'uGridMin'), GRID_MIN);
+    gl.uniform3fv(gl.getUniformLocation(progSplat, 'uGridMax'), GRID_MAX);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progSplat, 'uView'), false, view);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progSplat, 'uProj'), false, proj);
+    gl.uniform2f(gl.getUniformLocation(progSplat, 'uViewport'), canvas.width, canvas.height);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uFocalX'), focalX);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uFocalY'), focalY);
+    gl.uniform1i(gl.getUniformLocation(progSplat, 'uSplatMode'), modeMap[state.splatMode] ?? 0);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uLossOpacity'), state.lossOpacity);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uWaveCoupling'), state.waveCoupling);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uShowDetSplats'), state.showDetectionSplats ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uSimTime'), state.simTime);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uWallZ'), WALL_Z);
+    gl.uniform1f(gl.getUniformLocation(progSplat, 'uWallThickness'), state.wallThickness);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, TOTAL_VOXELS);
+
+    if (lineVerts.length > 0) {
+      gl.useProgram(progLine);
+      gl.bindVertexArray(lineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lineVerts), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progLine, 'uViewProj'), false, viewProj);
+      gl.drawArrays(gl.LINES, 0, lineVerts.length / 7);
+    }
+  }
+
+  // Diagnostic A-Scan & 2D MIP Oscilloscopes
+  const ascanCanvas = document.getElementById('ascan-canvas');
+  const ascanCtx = ascanCanvas.getContext('2d');
+  const mipCanvas = document.getElementById('mip-canvas');
+  const mipCtx = mipCanvas.getContext('2d');
+
+  function renderScopes() {
+    const scopeWrap = document.getElementById('scope-wrap');
+    scopeWrap.style.display = state.showScope ? 'flex' : 'none';
+    if (!state.showScope) return;
+
+    const aw = ascanCanvas.width, ah = ascanCanvas.height;
+    ascanCtx.clearRect(0, 0, aw, ah);
+    ascanCtx.fillStyle = '#060a12';
+    ascanCtx.fillRect(0, 0, aw, ah);
+
+    ascanCtx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ascanCtx.lineWidth = 1;
+    for (let g = 1; g < 4; g++) {
+      const y = (ah * g) / 4;
+      ascanCtx.beginPath();
+      ascanCtx.moveTo(0, y);
+      ascanCtx.lineTo(aw, y);
+      ascanCtx.stroke();
+    }
+
+    ascanCtx.beginPath();
+    for (let px = 0; px < aw; px++) {
+      const sIdx = Math.min(PROFILE_SAMPLES - 1, Math.floor((px / aw) * PROFILE_SAMPLES));
+      const val = Math.min(1.0, envelopeBuffer[sIdx] * 1.35);
+      const py = ah - 6 - val * (ah - 14);
+      if (px === 0) ascanCtx.moveTo(px, py);
+      else ascanCtx.lineTo(px, py);
+    }
+    ascanCtx.strokeStyle = '#38bdf8';
+    ascanCtx.lineWidth = 1.6;
+    ascanCtx.stroke();
+
+    const mw = mipCanvas.width, mh = mipCanvas.height;
+    mipCtx.clearRect(0, 0, mw, mh);
+    mipCtx.fillStyle = '#060a12';
+    mipCtx.fillRect(0, 0, mw, mh);
+
+    const nx = GRID_DIM[0], ny = GRID_DIM[1], nz = GRID_DIM[2];
+    const cellW = mw / nx;
+    const cellH = mh / nz;
+
+    for (let z = 0; z < nz; z++) {
+      for (let x = 0; x < nx; x++) {
+        let maxOp = 0, maxVel = 0, maxConf = 0;
+        for (let y = 0; y < ny; y++) {
+          const idx = (x + nx * (y + ny * z)) * 4;
+          const op = ccdReadout[idx + 3];
+          if (op > maxOp) {
+            maxOp = op;
+            maxConf = ccdReadout[idx + 1];
+            maxVel = ccdReadout[idx + 2];
+          }
+        }
+        if (maxOp > 0.05) {
+          if (maxConf >= 0.34) {
+            mipCtx.fillStyle = `rgba(52, 211, 153, ${Math.min(0.95, maxOp * 1.1)})`;
+          } else if (maxVel >= 0) {
+            mipCtx.fillStyle = `rgba(34, 211, 238, ${Math.min(0.85, maxOp)})`;
+          } else {
+            mipCtx.fillStyle = `rgba(251, 113, 133, ${Math.min(0.85, maxOp)})`;
+          }
+          mipCtx.fillRect(x * cellW, mh - (z + 1) * cellH, Math.ceil(cellW), Math.ceil(cellH));
+        }
+      }
+    }
+
+    const wallPxY = mh - ((WALL_Z - GRID_MIN[2]) / (GRID_MAX[2] - GRID_MIN[2])) * mh;
+    mipCtx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+    mipCtx.setLineDash([3, 3]);
+    mipCtx.beginPath();
+    mipCtx.moveTo(0, wallPxY);
+    mipCtx.lineTo(mw, wallPxY);
+    mipCtx.stroke();
+    mipCtx.setLineDash([]);
+
+    if (state.showReticle) {
+      for (const det of state.detections) {
+        const px = ((det.x - GRID_MIN[0]) / (GRID_MAX[0] - GRID_MIN[0])) * mw;
+        const py = mh - ((det.z - GRID_MIN[2]) / (GRID_MAX[2] - GRID_MIN[2])) * mh;
+        mipCtx.strokeStyle = '#34d399';
+        mipCtx.lineWidth = 1.5;
+        mipCtx.beginPath();
+        mipCtx.arc(px, py, 6, 0, Math.PI * 2);
+        mipCtx.stroke();
+      }
+    }
+  }
+
+  // UI & Input Bindings
+  const bindSlider = (id, valId, key, fmt, scale = 1, onChange = null) => {
+    const el = document.getElementById(id);
+    const out = document.getElementById(valId);
+    el.addEventListener('input', () => {
+      const v = parseFloat(el.value);
+      state[key] = v * scale;
+      out.textContent = fmt(v);
+      if (onChange) onChange(state[key]);
+    });
+  };
+
+  function refreshMaterial() {
+    const phys = computeMaterialPhysics(state.materialKey, state.wallThickness);
+    state.cWall = phys.cWall;
+    state.rhoWall = phys.rhoWall;
+    state.alphaWall = phys.alphaWall;
+    state.wallReflect = phys.wallReflect;
+    state.wallColor = phys.color;
+    state.zWall = phys.zWall;
+    state.transCoeff = phys.twoWayTrans;
+  }
+
+  bindSlider('sl-beam', 'val-beam', 'beamwidthDeg', v => `${v}°`);
+  bindSlider('sl-snr', 'val-snr', 'snrDb', v => `${v} dB`);
+  bindSlider('sl-usb', 'val-usb', 'usbDelaySec', v => `${v.toFixed(1)} ms`, 0.001);
+  bindSlider('sl-wall', 'val-wall', 'wallThickness', v => `${v.toFixed(2)} m`, 1, refreshMaterial);
+  bindSlider('sl-cfar', 'val-cfar', 'cfarThreshold', v => v.toFixed(2));
+  bindSlider('sl-sens', 'val-sens', 'sensitivity', v => `${v.toFixed(2)}×`);
+  bindSlider('sl-fade-delay', 'val-fade-delay', 'fadeDelaySec', v => `${v.toFixed(2)} s`);
+  bindSlider('sl-loss-op', 'val-loss-op', 'lossOpacity', v => `${v.toFixed(2)}×`);
+  bindSlider('sl-wave-coup', 'val-wave-coup', 'waveCoupling', v => `${v.toFixed(2)}×`);
+  bindSlider('sl-speed', 'val-speed', 'targetSpeed', v => `${v.toFixed(2)} m/s`);
+
+  document.getElementById('sel-mat').addEventListener('change', (e) => {
+    state.materialKey = e.target.value;
+    refreshMaterial();
+  });
+
+  document.getElementById('sel-splat-mode').addEventListener('change', (e) => {
+    state.splatMode = e.target.value;
+  });
+
+  document.getElementById('btn-patrol').onclick = (e) => {
+    state.patrol = !state.patrol;
+    e.target.textContent = `Patrol: ${state.patrol ? 'ON' : 'OFF'}`;
+    e.target.classList.toggle('active-toggle', state.patrol);
+    e.target.classList.toggle('secondary', !state.patrol);
+  };
+
+  document.getElementById('btn-motion').onclick = (e) => {
+    state.targetMoving = !state.targetMoving;
+    e.target.textContent = `Target Motion: ${state.targetMoving ? 'ON' : 'OFF'}`;
+    e.target.classList.toggle('active-toggle', state.targetMoving);
+    e.target.classList.toggle('secondary', !state.targetMoving);
+  };
+
+  document.getElementById('btn-target2').onclick = (e) => {
+    state.secondTarget = !state.secondTarget;
+    e.target.textContent = `2nd Target: ${state.secondTarget ? 'ON' : 'OFF'}`;
+    e.target.classList.toggle('active-toggle', state.secondTarget);
+    e.target.classList.toggle('secondary', !state.secondTarget);
+  };
+
+  document.getElementById('btn-audio').onclick = (e) => {
+    state.sonarAudio = !state.sonarAudio;
+    e.target.textContent = `Sonar Audio: ${state.sonarAudio ? 'ON' : 'OFF'}`;
+    e.target.classList.toggle('active-toggle', state.sonarAudio);
+    e.target.classList.toggle('secondary', !state.sonarAudio);
+    if (state.sonarAudio) playSonarChime(980, 0.1);
+  };
+
+  document.getElementById('btn-calib').onclick = () => {
+    const wallTau = (2.0 * Math.abs(WALL_Z - ROVER_Z)) / C_AIR;
+    let peakIdx = 0;
+    let peakVal = -1;
+    const maxSearch = Math.min(PROFILE_SAMPLES - 1, Math.floor(((wallTau + state.usbDelaySec + 0.012) * SAMPLE_RATE)));
+    for (let i = 0; i <= maxSearch; i++) {
+      if (envelopeBuffer[i] > peakVal) {
+        peakVal = envelopeBuffer[i];
+        peakIdx = i;
+      }
+    }
+    const measuredTau = peakIdx / SAMPLE_RATE;
+    state.calibrationOffsetSec = Math.max(0, measuredTau - wallTau);
+    playSonarChime(1480, 0.12);
+  };
+
+  document.getElementById('btn-reset').onclick = clearAll;
+
+  const chipMap = [
+    ['tog-detsplat', 'showDetectionSplats'],
+    ['tog-reticle', 'showReticle'],
+    ['tog-truth', 'showTruth'],
+    ['tog-cone', 'showCone'],
+    ['tog-wall', 'showWall'],
+    ['tog-scope', 'showScope']
+  ];
+  for (const [id, prop] of chipMap) {
+    const btn = document.getElementById(id);
+    btn.addEventListener('click', () => {
+      state[prop] = !state[prop];
+      btn.classList.toggle('on', state[prop]);
+    });
+  }
+
+  const camPresets = {
+    persp: { yaw: 0.56, pitch: 0.42, dist: 4.95, center: [0, -0.04, 0.85] },
+    top:   { yaw: 0.00, pitch: 1.38, dist: 5.10, center: [0, -0.05, 0.85] },
+    side:  { yaw: 1.54, pitch: 0.14, dist: 4.85, center: [0, -0.05, 0.85] },
+    rear:  { yaw: 2.65, pitch: 0.32, dist: 4.40, center: [0, -0.05, 1.15] }
+  };
+
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const p = camPresets[btn.dataset.cam];
+      if (p) {
+        state.targetCamYaw = p.yaw;
+        state.targetCamPitch = p.pitch;
+        state.targetCamDist = p.dist;
+        state.targetCamCenter = [...p.center];
+      }
+    });
+  });
+
+  let dragMode = null, lastX = 0, lastY = 0;
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => {
+    dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+  window.addEventListener('mouseup', () => dragMode = null);
+  window.addEventListener('mousemove', e => {
+    if (!dragMode) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (dragMode === 'orbit') {
+      state.targetCamYaw -= dx * 0.007;
+      state.targetCamPitch = Math.max(-1.42, Math.min(1.42, state.targetCamPitch + dy * 0.007));
+    } else {
+      const scale = state.targetCamDist * 0.0018;
+      const rightX = Math.cos(state.targetCamYaw);
+      const rightZ = -Math.sin(state.targetCamYaw);
+      state.targetCamCenter[0] -= rightX * dx * scale;
+      state.targetCamCenter[2] -= rightZ * dx * scale;
+      state.targetCamCenter[1] += dy * scale;
+    }
+  });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.targetCamDist = Math.max(1.8, Math.min(11.0, state.targetCamDist + e.deltaY * 0.003));
+  }, { passive: false });
+
+  const keys = {};
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === ' ') {
+      e.preventDefault();
+      document.getElementById('btn-patrol').click();
+    }
+  });
+  window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+  let lastFrame = performance.now();
+  let pingAccumulator = 0;
+
+  function loop(now) {
+    const dt = Math.min((now - lastFrame) / 1000, 0.05);
+    lastFrame = now;
+    state.simTime += dt;
+
+    if (state.patrol) {
+      state.roverX += state.roverDir * 1.45 * dt;
+      if (state.roverX > TRACK_MAX_X) { state.roverX = TRACK_MAX_X; state.roverDir = -1; }
+      if (state.roverX < TRACK_MIN_X) { state.roverX = TRACK_MIN_X; state.roverDir = 1; }
+    } else {
+      if (keys['a'] || keys['arrowleft']) state.roverX = Math.max(TRACK_MIN_X, state.roverX - 1.35 * dt);
+      if (keys['d'] || keys['arrowright']) state.roverX = Math.min(TRACK_MAX_X, state.roverX + 1.35 * dt);
+    }
+
+    let radialVel = 0;
+    if (state.targetMoving && state.targetSpeed > 0) {
+      const prevZ = state.targetPos[2];
+      state.targetPos[0] = 0.18 + 0.72 * Math.sin(state.simTime * state.targetSpeed * 1.15);
+      state.targetPos[2] = 1.38 + 0.55 * Math.cos(state.simTime * state.targetSpeed * 0.85);
+      radialVel = -(state.targetPos[2] - prevZ) / Math.max(dt, 1e-4);
+
+      if (state.secondTarget) {
+        state.target2Pos[0] = -0.35 + 0.65 * Math.cos(state.simTime * state.targetSpeed * 0.9 + 1.2);
+        state.target2Pos[2] = 1.78 + 0.42 * Math.sin(state.simTime * state.targetSpeed * 0.7);
+      }
+    }
+
+    const roverPos = [state.roverX, -0.15, ROVER_Z];
+    pingAccumulator += dt * 42.0;
+    const steps = Math.min(3, Math.floor(pingAccumulator));
+    if (steps > 0) {
+      pingAccumulator -= steps;
+      for (let s = 0; s < steps; s++) {
+        stepApertureStation(roverPos);
+      }
+    }
+
+    renderScene(roverPos);
+    renderScopes();
+
+    document.getElementById('hud-rover').textContent = `${state.roverX >= 0 ? '+' : ''}${state.roverX.toFixed(2)} m`;
+    document.getElementById('hud-pings').textContent = `${state.pingCount} / ${PINGS_PER_SWEEP}`;
+    document.getElementById('hud-active').textContent = `${state.activeVoxelCount} (${state.interactingVoxelCount} wave)`;
+    document.getElementById('hud-zw').textContent = `${(state.zWall / 1e6).toFixed(2)} MRayl`;
+    document.getElementById('hud-vel').textContent = `${radialVel >= 0 ? '+' : ''}${radialVel.toFixed(2)} m/s`;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
