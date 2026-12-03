@@ -49,6 +49,8 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 | File | Description |
 |------|-------------|
 | [`MASTER_ACOUSTIC_SAR_3D_SURVEYING_AND_3DGS_SLAM.md`](paper/MASTER_ACOUSTIC_SAR_3D_SURVEYING_AND_3DGS_SLAM.md) | **Master Technical Paper** — unified governing equations, 6 wave-physics modules & 12 worked numerical solutions |
+| [`MASTER_WORKED_SOLUTIONS.xlsx`](paper/MASTER_WORKED_SOLUTIONS.xlsx) | **Worked Solutions Workbook** — formula-driven Excel spreadsheet for all 12 problems + 100 ft link-budget sweep |
+| [`MASTER_WORKED_SOLUTIONS.ipynb`](paper/MASTER_WORKED_SOLUTIONS.ipynb) | **Worked Solutions Notebook** — executable Jupyter notebook verifying Problems 1–12 with SNR & thermal tomography plots |
 | [`SEMINAR_SIMPLE_CONCEPTS.md`](paper/SEMINAR_SIMPLE_CONCEPTS.md) | **Seminar Teaching Guide** — plain-English core concepts, intuition & 10-minute live simulator demo script |
 | `airborne_acoustic_visual_3dgs_slam.pdf` | Research paper: Airborne Acoustic-Visual 3DGS-SLAM |
 | `acoustic_visual_sync_paper.pdf` | Acoustic-visual synchronization methodology paper |
