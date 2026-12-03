@@ -6,7 +6,6 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 
 ---
 <img src="docs/acoustic-voxel-sim.png" alt="3D Acoustic Simulation" >
-[![Launch]](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/3d_acoustic_voxel_gaussian_splat_simulation_r0.html)
 ---
 
 ## Key Components
