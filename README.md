@@ -6,6 +6,7 @@ A complete open-source toolkit for sub-inch civil-engineering terrain surveying 
 
 <img src="docs/acoustic-voxel-sim.gif" alt="3D Acoustic Simulation" width="98%">
 <img src="docs/Screenshot from 2026-12-05 10-44-24.png" alt="3D Acoustic Simulation" width="98%">
+<img src="docs/Screenshot from 2026-12-05 11-50-44.png" alt="3D Acoustic Simulation" width="98%">
 
 [Launch Latest Simulation](https://band72.github.io/ACOUSTIC-SAR-3D-SCANNING/simulations/ccet_gfb_3d_simulator-v3.html) 
 
