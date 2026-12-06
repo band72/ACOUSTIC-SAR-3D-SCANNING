@@ -1,0 +1,3199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CCET-GFB v8: Coupled Acoustic Wave Physics, Thermal Refraction, Diffuse Scatter &amp; SLAM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #04070e; font-family: 'Inter', system-ui, sans-serif;
+      color: #e2e8f0; user-select: none; -webkit-user-select: none;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; }
+    .glass {
+      background: rgba(8, 13, 24, 0.84);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 12px 36px -8px rgba(0,0,0,0.68);
+    }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      height: 5px; background: rgba(51,65,85,0.85); border-radius: 999px; outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #38bdf8; cursor: pointer;
+      border: 2px solid #080d18; box-shadow: 0 0 8px rgba(56,189,248,0.65);
+    }
+    .scroll-panel::-webkit-scrollbar { width: 5px; }
+    .scroll-panel::-webkit-scrollbar-track { background: transparent; }
+    .scroll-panel::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.28); border-radius: 999px; }
+    .pill-active {
+      background: rgba(14,165,233,0.22); color: #7dd3fc;
+      border-color: rgba(56,189,248,0.55);
+    }
+    .flash-active {
+      background: rgba(245,158,11,0.22); color: #fcd34d;
+      border-color: rgba(245,158,11,0.6);
+      box-shadow: 0 0 14px rgba(245,158,11,0.25);
+    }
+    .rec-active {
+      background: rgba(239,68,68,0.26) !important; color: #fca5a5 !important;
+      border-color: rgba(248,113,113,0.7) !important;
+      animation: recPulse 1s infinite;
+    }
+    @keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    #det-labels-layer {
+      position: fixed; inset: 0; z-index: 15;
+      pointer-events: none; overflow: hidden;
+    }
+    .det-tag {
+      position: absolute; transform: translate(-50%, -100%);
+      padding: 2px 6px; border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600;
+      background: rgba(8, 13, 24, 0.88); border: 1px solid rgba(148, 163, 184, 0.35);
+      white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      will-change: transform, opacity;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="det-labels-layer"></div>
+
+  <!-- Top-Left Telemetry, CCET-SLAM & Path Planner Readout -->
+  <div class="fixed top-3 left-3 z-20 flex flex-col gap-2 max-w-[455px] pointer-events-none">
+    <div class="glass rounded-2xl px-4 py-3 pointer-events-auto">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <h1 class="text-sm font-semibold tracking-tight text-white">CCET-GFB 3D Wave-Physics SLAM</h1>
+          <span class="text-[10px] mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">v8</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-pause-sim" class="text-[10px] mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">⏸ Pause</button>
+          <span id="mode-badge" class="text-[10px] mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">RGB+ACOUSTIC</span>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-1 leading-snug">
+        Step-wise Eikonal thermal ray refraction + ISO 9613-1 air absorption + energy-conserving specular/diffuse lobe rays + bistatic TOF + Technical Paper
+      </p>
+
+      <!-- Live Link Budget, RT60 & Time-Reversal Gain Metrics -->
+      <div class="grid grid-cols-4 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-800/80 text-center">
+        <div class="bg-slate-900/70 rounded-lg py-1 px-1">
+          <div class="text-[9px] text-slate-400 uppercase">SNR (100ft)</div>
+          <div id="m-snr" class="text-xs font-semibold mono text-emerald-400">+11.8 dB</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg py-1 px-1">
+          <div class="text-[9px] text-slate-400 uppercase">Sabine RT60</div>
+          <div id="m-rt60" class="text-xs font-semibold mono text-sky-400">1.26 s</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg py-1 px-1">
+          <div class="text-[9px] text-slate-400 uppercase">TR Gain</div>
+          <div id="m-trgain" class="text-xs font-semibold mono text-amber-300">0.0 dB</div>
+        </div>
+        <div class="bg-slate-900/70 rounded-lg py-1 px-1">
+          <div class="text-[9px] text-slate-400 uppercase">Gaussians</div>
+          <div id="m-splats" class="text-xs font-semibold mono text-purple-300">0</div>
+        </div>
+      </div>
+
+      <!-- Splats + Navigation / Collision Telemetry -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-[10px] mono text-slate-400">
+        <span>Static:<b id="m-static" class="text-slate-200 ml-1">0</b></span>
+        <span>Glass:<b id="m-glass" class="text-cyan-300 ml-1">0</b></span>
+        <span>NLOS:<b id="m-nlos" class="text-purple-300 ml-1">0</b></span>
+        <span>4D Dyn:<b id="m-dyn" class="text-amber-300 ml-1">0</b></span>
+        <span>Clear:<b id="m-clear" class="text-emerald-300 ml-1">2.40 m</b></span>
+        <span>Hits:<b id="m-hits" class="text-rose-400 ml-1">0</b></span>
+      </div>
+      <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-800/60 text-[10px] mono">
+        <span id="m-plan-status" class="text-emerald-300">PLAN: A* CLEAR (14 pts)</span>
+        <span id="m-sensor-hud" class="text-sky-300">SENSOR: CONE 24&deg;</span>
+        <span id="m-contact" class="text-slate-400">CONTACT: NONE</span>
+      </div>
+    </div>
+
+    <!-- Live A-Scope / Matched-Filter Echo Envelope & Bistatic Arrivals -->
+    <div class="glass rounded-2xl px-3 py-2.5 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-300">A-Scope Echoes &amp; Bistatic Relay</span>
+        <div class="flex items-center gap-2">
+          <span id="m-ccet" class="text-[10px] mono text-rose-300">&Delta;Rc: 0.00m</span>
+          <span id="m-doppler" class="text-[10px] mono text-amber-300">&Delta;fd: 0 Hz</span>
+        </div>
+      </div>
+      <canvas id="ascope-canvas" width="405" height="72" class="w-full h-[72px] rounded-lg bg-slate-950/90 border border-slate-800/80"></canvas>
+      <div class="flex items-center justify-between text-[9px] mono text-slate-400 mt-1">
+        <span>0 m</span>
+        <span>10 m (33 ft)</span>
+        <span>20 m (66 ft)</span>
+        <span>30.5 m (100 ft)</span>
+      </div>
+    </div>
+
+    <!-- Acoustic Camera / Beamformed dB SPL Heatmap Overlay -->
+    <div id="spl-heatmap-card" class="glass rounded-2xl px-3 py-2.5 pointer-events-auto hidden">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Acoustic Camera SPL Heatmap (dB)</span>
+        <span id="m-spl-peak" class="text-[10px] mono text-rose-300">Peak: 78.4 dB</span>
+      </div>
+      <canvas id="spl-heatmap-canvas" width="405" height="68" class="w-full h-[68px] rounded-lg bg-slate-950/90 border border-slate-800/80"></canvas>
+      <div class="flex items-center justify-between text-[9px] mono text-slate-400 mt-1">
+        <span>40 dB (Quiet)</span>
+        <span>65 dB (Ambient)</span>
+        <span>90+ dB (Hotspot)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Center Camera Presets, Acoustic Flash, RIR Probe, GIF Capture & DXF Export -->
+  <div class="fixed top-3 left-1/2 -translate-x-1/2 z-20 hidden xl:flex items-center gap-1.5 glass rounded-full px-2.5 py-1.5">
+    <button id="cam-overview" class="cam-btn pill-active px-2.5 py-1 rounded-full text-xs font-medium border border-transparent transition">Overview</button>
+    <button id="cam-rover" class="cam-btn px-2.5 py-1 rounded-full text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">Rover FPV</button>
+    <button id="cam-corner" class="cam-btn px-2.5 py-1 rounded-full text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">NLOS Corner</button>
+    <button id="cam-top" class="cam-btn px-2.5 py-1 rounded-full text-xs font-medium text-slate-300 hover:bg-slate-800 border border-transparent transition">Top-Down</button>
+    <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+    <button id="btn-flash-top" class="px-2.5 py-1 rounded-full text-xs font-medium border border-slate-700 text-slate-300 hover:bg-slate-800 transition">🌑 Blackout</button>
+    <button id="btn-rir-probe" class="px-2.5 py-1 rounded-full text-xs font-medium border border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 transition">📡 RIR Probe</button>
+    <button id="btn-gif-top" class="px-2.5 py-1 rounded-full text-xs font-medium border border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 transition">⏺ Rec GIF</button>
+    <button id="btn-export-dxf" class="px-2.5 py-1 rounded-full text-xs font-medium border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 transition">📐 .DXF</button>
+    <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+    <button id="btn-open-paper" class="px-3 py-1 rounded-full text-xs font-semibold border border-purple-500/50 bg-purple-500/20 text-purple-200 hover:bg-purple-500/30 transition">📄 Paper (v8)</button>
+  </div>
+
+  <!-- Technical Paper & Physics Monograph Modal -->
+  <div id="paper-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+    <div class="glass rounded-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-slate-700/80">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800 bg-slate-900/90">
+        <div>
+          <span class="text-[10px] mono uppercase tracking-wider text-purple-300">CCET-GFB Technical Monograph &bull; Release v8 (2026)</span>
+          <h2 class="text-base font-bold text-white">Coupled Eikonal Thermal Refraction, ISO 9613-1 Attenuation, and Energy-Conserving Boundary Scattering in 3D Visuo-Acoustic SLAM</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-download-paper-md" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-200 transition">⬇ Download Paper (.MD)</button>
+          <button id="btn-close-paper" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Close &times;</button>
+        </div>
+      </div>
+      <div id="paper-content" class="p-6 overflow-y-auto scroll-panel space-y-4 text-sm text-slate-200 leading-relaxed select-text">
+        <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs mono text-sky-300 uppercase font-semibold mb-1">Abstract</div>
+          <p class="text-slate-300 text-xs leading-relaxed">
+            Prior visuo-acoustic room-scale SLAM prototypes decoupled link-budget telemetry from geometric ray tracing, relying on straight-line Euclidean ray casts with post-hoc range offsets and scalar reflection multipliers. In <strong>CCET-GFB v8</strong>, we unify step-wise Eikonal acoustic ray refraction, ISO 9613-1 atmospheric absorption, energy-conserving boundary partitioning, 3D voxel energy decay, and spatial Gaussian splat persistence with interactive sensor modes, bistatic relay time-of-flight (TOF) arrivals, and matched-filter A-scope telemetry.
+          </p>
+        </div>
+
+        <h3 class="text-sm font-semibold text-sky-300 pt-1">1. Step-Wise Eikonal Ray Refraction &amp; Group-Delay Integration</h3>
+        <p class="text-xs text-slate-300">
+          In inhomogeneous indoor air containing localized thermal plumes, local acoustic phase speed varies spatially as $c(\mathbf{x}) = 331.3\sqrt{1 + T(\mathbf{x})/273.15}$, where $T(\mathbf{x}) = T_0 + \Delta T_{\text{plume}} \exp(-\|\mathbf{x}-\mathbf{x}_p\|^2 / R_p^2)$. Each ray advances in sub-steps $\Delta s = 0.30\,\text{m}$ governed by:
+        </p>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-lg px-4 py-2.5 mono text-xs text-amber-200">
+          d<b>u</b>/ds = &minus;(1 / c(<b>x</b>)) [ &nabla;c(<b>x</b>) &minus; (&nabla;c(<b>x</b>) &middot; <b>u</b>) <b>u</b> ], &nbsp;&nbsp; &tau;<sub>TOF</sub> = &int; ds / c(<b>x</b>(s))
+        </div>
+
+        <h3 class="text-sm font-semibold text-sky-300 pt-1">2. Unified Link-Budget &amp; ISO 9613-1 Atmospheric Attenuation</h3>
+        <p class="text-xs text-slate-300">
+          Every ray step and echo arrival integrates frequency- and relative-humidity-dependent molecular relaxation absorption $\alpha_{\text{air}}(f_c, \text{RH}, T)$ in dB/m alongside geometric spreading and tunable energy loss:
+        </p>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-lg px-4 py-2.5 mono text-xs text-emerald-200">
+          I(s + &Delta;s) = I(s) &middot; 10<sup>&minus;&alpha;<sub>air</sub>(f<sub>c</sub>, RH, T) &Delta;s / 10</sup> &middot; (s / (s + &Delta;s))<sup>1.15</sup>
+        </div>
+
+        <h3 class="text-sm font-semibold text-sky-300 pt-1">3. Energy-Conserving Boundary Partitioning &amp; Multi-Lobe Diffuse Scatter</h3>
+        <p class="text-xs text-slate-300">
+          At every wall, glass, drywall, or curtain intersection, incident acoustic intensity is conserved across absorption, low-frequency transmission, coherent specular reflection, and diffuse Lambertian scatter lobes:
+        </p>
+        <div class="bg-slate-950/90 border border-slate-800 rounded-lg px-4 py-2.5 mono text-xs text-purple-200">
+          &alpha;<sub>eff</sub> + &tau;<sub>LF</sub> + &rho;<sub>spec</sub> + &rho;<sub>diff</sub> = 1, &nbsp;&nbsp; &rho;<sub>spec</sub> = (1 &minus; &alpha;<sub>eff</sub> &minus; &tau;<sub>LF</sub>)(1 &minus; s), &nbsp;&nbsp; &rho;<sub>diff</sub> = (1 &minus; &alpha;<sub>eff</sub> &minus; &tau;<sub>LF</sub>) s
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Control Panel -->
+  <div id="right-drawer" class="fixed top-3 right-3 z-20 w-[320px] max-h-[calc(100vh-292px)] flex flex-col glass rounded-2xl overflow-hidden transition-all">
+    <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-800/80">
+      <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Nav, SLAM, Sensors &amp; GIF</span>
+      <button id="toggle-panel-btn" class="text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800/80">Hide</button>
+    </div>
+
+    <div id="panel-body" class="p-3.5 space-y-3 overflow-y-auto scroll-panel text-xs">
+      <!-- 1. In-Page GIF Frame Capture -->
+      <div class="space-y-1.5 bg-slate-900/65 p-2.5 rounded-xl border border-slate-800/80">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-rose-300">In-Page GIF Frame Capture</span>
+          <span id="val-gif-dur" class="text-[10px] mono text-slate-300">3.0 s @ 15fps</span>
+        </div>
+        <input id="slider-gif-dur" type="range" min="1.5" max="5.0" step="0.5" value="3.0" class="w-full" />
+        <button id="btn-gif-panel" class="w-full py-1.5 rounded-lg font-medium bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/45 text-rose-200 transition">
+          ⏺ Capture WebGL Loop (.GIF)
+        </button>
+        <div id="gif-status" class="text-[10px] mono text-slate-400">Ready to capture 3D viewport frames.</div>
+      </div>
+
+      <!-- 2. Expanded Rover Sensor Modes -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Expanded Rover Sensor Modes</div>
+        <select id="sel-sensor-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none">
+          <option value="cone">1. Directional LFM Cone (24&deg;)</option>
+          <option value="omni">2. 360&deg; Omnidirectional Mic Array</option>
+          <option value="vector">3. Acoustic Intensity Vector Field</option>
+          <option value="doppler">4. Proxy Proximity &amp; Doppler Radar</option>
+        </select>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Voxel Grid Resolution (&Delta;x)</span><span id="val-voxel" class="mono text-sky-400">0.85 m</span></div>
+          <input id="slider-voxel" type="range" min="0.45" max="1.25" step="0.20" value="0.85" class="w-full" />
+        </div>
+      </div>
+
+      <!-- 3. Wall Reflection, Absorption & Coupled Ray Physics -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Coupled Wave Physics &amp; Boundaries</div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Wall Absorption (&alpha;)</span><span id="val-alpha" class="mono text-amber-300">0.20</span></div>
+          <input id="slider-alpha" type="range" min="0.02" max="0.92" step="0.02" value="0.20" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Diffuse Scatter Ratio (s)</span><span id="val-scatter" class="mono text-amber-300">0.25</span></div>
+          <input id="slider-scatter" type="range" min="0.00" max="1.00" step="0.05" value="0.25" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Diffuse Lobe Rays / Hit</span><span id="val-difflobes" class="mono text-amber-300">3</span></div>
+          <input id="slider-difflobes" type="range" min="1" max="5" step="1" value="3" class="w-full" />
+        </div>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Eikonal Thermal Ray Bending (&nabla;c)</span>
+          <input id="chk-refraction" type="checkbox" checked class="accent-rose-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Show Curved Ray Paths in 3D</span>
+          <input id="chk-showrays" type="checkbox" checked class="accent-sky-400" />
+        </label>
+      </div>
+
+      <!-- Gaussian Splat Geometry: 3D vs 2D Flat, Splat Size & 5s Incident Energy Fade -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-purple-300">Gaussian Splat Shape, Size &amp; Energy</div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-slate-300">3D Volumetric &harr; 2D Flat</span>
+            <span id="val-flatness" class="mono text-purple-300">0% Flat (3D)</span>
+          </div>
+          <input id="slider-flatness" type="range" min="0.00" max="1.00" step="0.05" value="0.00" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-slate-300">Gaussian Splat Size</span>
+            <span id="val-splat-size" class="mono text-purple-300">1.00&times;</span>
+          </div>
+          <input id="slider-splat-size" type="range" min="0.40" max="2.50" step="0.05" value="1.00" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-slate-300">Incident Energy Fade &rarr; White</span>
+            <span id="val-energy-fade" class="mono text-purple-300">100% (5.0s)</span>
+          </div>
+          <input id="slider-energy-fade" type="range" min="0.00" max="1.00" step="0.05" value="1.00" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Seeing Into Rooms: Cutaway Slice, Wall X-Ray & Coupled Wave Modes -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Seeing Into Rooms (Cutaway &amp; Wave)</div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-slate-300">Horizontal Slice Elevation (Z)</span>
+            <span id="val-slice-z" class="mono text-cyan-300">4.20 m (Full)</span>
+          </div>
+          <input id="slider-slice-z" type="range" min="0.40" max="4.20" step="0.10" value="4.20" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-slate-300">Wall X-Ray Opacity</span>
+            <span id="val-wall-xray" class="mono text-cyan-300">0.55</span>
+          </div>
+          <input id="slider-wall-xray" type="range" min="0.04" max="0.85" step="0.01" value="0.55" class="w-full" />
+        </div>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Sub-2 kHz Through-Wall X-Ray</span>
+          <input id="chk-thruwall" type="checkbox" checked class="accent-cyan-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Bistatic Relay Node (Tx&rarr;Hit&rarr;Rx)</span>
+          <input id="chk-bistatic" type="checkbox" checked class="accent-teal-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Time-Reversal Focal Torch</span>
+          <input id="chk-timerev" type="checkbox" class="accent-amber-400" />
+        </label>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-slate-300">Focal Target X / Z</span>
+            <span id="val-focal-xz" class="mono text-amber-300">(11.0, -5.5)</span>
+          </div>
+          <input id="slider-focal-x" type="range" min="-13" max="14" step="0.5" value="11.0" class="w-full" />
+          <input id="slider-focal-z" type="range" min="-8" max="8" step="0.5" value="-5.5" class="w-full" />
+        </div>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>True Ray-Shadow Occlusion Voxels</span>
+          <input id="chk-shadows" type="checkbox" class="accent-indigo-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Helical Plume Streamlines</span>
+          <input id="chk-streamlines" type="checkbox" checked class="accent-rose-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Acoustic SPL Heatmap HUD</span>
+          <input id="chk-spl-hud" type="checkbox" checked class="accent-amber-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Object Detection Labels (2s Fade)</span>
+          <input id="chk-det-labels" type="checkbox" checked class="accent-emerald-400" />
+        </label>
+      </div>
+
+      <!-- Navigation Mode -->
+      <div class="pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Rover Navigation &amp; Path Planner</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="mode-auto" class="py-1.5 rounded-lg font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">A* Autonomous</button>
+          <button id="mode-manual" class="py-1.5 rounded-lg font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800">Manual (WASD/QE)</button>
+        </div>
+        <div class="flex gap-1.5 mt-1.5">
+          <button id="btn-replan" class="flex-1 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-[11px]">↻ Replan Path</button>
+          <button id="btn-next-goal" class="flex-1 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px]">Next Goal →</button>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-1">Tip: Click floor in 3D or use Next Goal to test dynamic A* obstacle avoidance.</p>
+      </div>
+
+      <!-- Path Planning & Collision Controls -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Collision Hull &amp; Path Avoidance</div>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>A* Grid + Repulsive Avoidance</span>
+          <input id="chk-planner" type="checkbox" checked class="accent-emerald-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Show 3D Path &amp; Safety Hull</span>
+          <input id="chk-pathvis" type="checkbox" checked class="accent-sky-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Avoid Walking Humans in A*</span>
+          <input id="chk-avoid-dyn" type="checkbox" checked class="accent-amber-400" />
+        </label>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Safety Inflation Radius</span><span id="val-infl" class="mono text-emerald-300">1.05 m</span></div>
+          <input id="slider-infl" type="range" min="0.65" max="1.80" step="0.05" value="1.05" class="w-full" />
+        </div>
+      </div>
+
+      <!-- 6 Paper Modules + GFB Vector Toggles -->
+      <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Wave-Physics &amp; GFB-Vector Layers</div>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>1. NLOS 2nd-Bounce Corner</span>
+          <input id="chk-nlos" type="checkbox" checked class="accent-purple-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>2. Material &amp; Glass ID (&rho;)</span>
+          <input id="chk-material" type="checkbox" checked class="accent-cyan-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>4. Acoustic Flash (Blackout)</span>
+          <input id="chk-flash" type="checkbox" class="accent-amber-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>5. 4D Doppler Filter (&gt;25 Hz)</span>
+          <input id="chk-doppler" type="checkbox" checked class="accent-amber-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>6. CCET Thermal Tomography</span>
+          <input id="chk-tomo" type="checkbox" checked class="accent-rose-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>Tx/Rx Spline Motion Comp</span>
+          <input id="chk-motion" type="checkbox" checked class="accent-emerald-400" />
+        </label>
+        <label class="flex items-center justify-between bg-slate-900/60 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          <span>GFB 3D Contours &amp; Breaklines</span>
+          <input id="chk-gfb" type="checkbox" checked class="accent-sky-400" />
+        </label>
+      </div>
+
+      <!-- Acoustic Link & Atmospheric Parameters -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">100 ft LFM Array &amp; Atmosphere</div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Carrier Freq (fc)</span><span id="val-freq" class="mono text-sky-400">21.0 kHz</span></div>
+          <input id="slider-freq" type="range" min="18" max="24" step="0.5" value="21" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Chirp Bandwidth (B)</span><span id="val-bw" class="mono text-sky-400">6.0 kHz</span></div>
+          <input id="slider-bw" type="range" min="2" max="6" step="0.5" value="6" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Beamwidth / Range</span><span id="val-range" class="mono text-sky-400">24&deg; / 30.5 m</span></div>
+          <input id="slider-range" type="range" min="10" max="30.5" step="0.5" value="30.5" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">HVAC Plume &Delta;T</span><span id="val-plume" class="mono text-rose-400">+5.0 &deg;C</span></div>
+          <input id="slider-plume" type="range" min="0" max="15" step="0.5" value="5" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Ambient RH (%)</span><span id="val-rh" class="mono text-sky-400">50%</span></div>
+          <input id="slider-rh" type="range" min="10" max="95" step="5" value="50" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Contour Interval (&Delta;z)</span><span id="val-cint" class="mono text-sky-400">0.50 m</span></div>
+          <input id="slider-cint" type="range" min="0.25" max="1.00" step="0.25" value="0.50" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Dynamic Targets & Voxel Field -->
+      <div class="space-y-2 pt-2 border-t border-slate-800/80">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Dynamic Targets &amp; Voxels</div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Walking Humans</span><span id="val-humans" class="mono text-amber-300">3</span></div>
+          <input id="slider-humans" type="range" min="0" max="6" step="1" value="3" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5"><span class="text-slate-300">Walk Speed</span><span id="val-speed" class="mono text-amber-300">1.8 m/s</span></div>
+          <input id="slider-speed" type="range" min="0" max="2.6" step="0.1" value="1.8" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Discovered Vector Segments List -->
+      <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Detected Vector Entities</span>
+          <span id="m-vec-count" class="text-[10px] mono text-sky-300">0 segs</span>
+        </div>
+        <div id="vector-list" class="max-h-28 overflow-y-auto scroll-panel space-y-1 text-[10px] mono text-slate-300"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex gap-2 pt-1">
+        <button id="btn-clear" class="flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200">Clear Map</button>
+        <button id="btn-voxels" class="flex-1 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300">Voxels: ON</button>
+      </div>
+      <div class="flex gap-2 pt-1 xl:hidden">
+        <button id="btn-open-paper-mobile" class="flex-1 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/45 text-purple-200">📄 Paper</button>
+        <button id="btn-export-dxf-mobile" class="flex-1 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-200">📐 .DXF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lower-Right PLY Export Controls & Summary Table -->
+  <div id="ply-panel" class="fixed bottom-3 right-3 z-20 w-[320px] glass rounded-2xl p-3 text-xs space-y-2 transition-all">
+    <div class="flex items-center justify-between border-b border-slate-800/80 pb-1.5">
+      <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-300">PLY Point Cloud &amp; Intensity Export</span>
+      <span id="m-ply-pts" class="text-[10px] mono text-slate-400">0 pts</span>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <div class="flex justify-between text-[10px] mb-0.5">
+          <span class="text-slate-300">Horiz Res (&Delta;&theta;)</span>
+          <span id="val-ply-hres" class="mono text-emerald-300">1.0&deg;</span>
+        </div>
+        <input id="slider-ply-hres" type="range" min="0.5" max="5.0" step="0.5" value="1.0" class="w-full" />
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] mb-0.5">
+          <span class="text-slate-300">Vert Res (&Delta;&phi;)</span>
+          <span id="val-ply-vres" class="mono text-emerald-300">1.0&deg;</span>
+        </div>
+        <input id="slider-ply-vres" type="range" min="0.5" max="5.0" step="0.5" value="1.0" class="w-full" />
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <div class="flex-1">
+        <div class="flex justify-between text-[10px] mb-0.5">
+          <span class="text-slate-300">Intensity Gain</span>
+          <span id="val-ply-igain" class="mono text-sky-300">1.00&times;</span>
+        </div>
+        <input id="slider-ply-igain" type="range" min="0.25" max="2.50" step="0.05" value="1.00" class="w-full" />
+      </div>
+      <button id="btn-export-ply" class="px-3 py-1.5 rounded-lg font-medium bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/45 text-emerald-200 transition whitespace-nowrap">
+        ⬇ Export .PLY
+      </button>
+    </div>
+
+    <div class="overflow-hidden rounded-lg border border-slate-800/80 bg-slate-950/75">
+      <table class="w-full text-[10px] mono text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-900/90 text-slate-400 border-b border-slate-800">
+            <th class="py-1 px-2 font-medium">Class</th>
+            <th class="py-1 px-1.5 font-medium text-right">Pts</th>
+            <th class="py-1 px-1.5 font-medium text-right">Avg I</th>
+            <th class="py-1 px-2 font-medium text-right">Max I</th>
+          </tr>
+        </thead>
+        <tbody id="ply-summary-tbody" class="divide-y divide-slate-800/60 text-slate-200">
+          <tr><td class="py-1 px-2 text-slate-300">Wall/Static</td><td class="py-1 px-1.5 text-right">0</td><td class="py-1 px-1.5 text-right">0.00</td><td class="py-1 px-2 text-right">0.00</td></tr>
+          <tr><td class="py-1 px-2 text-cyan-300">Glass</td><td class="py-1 px-1.5 text-right">0</td><td class="py-1 px-1.5 text-right">0.00</td><td class="py-1 px-2 text-right">0.00</td></tr>
+          <tr><td class="py-1 px-2 text-purple-300">NLOS</td><td class="py-1 px-1.5 text-right">0</td><td class="py-1 px-1.5 text-right">0.00</td><td class="py-1 px-2 text-right">0.00</td></tr>
+          <tr><td class="py-1 px-2 text-amber-300">4D Dyn</td><td class="py-1 px-1.5 text-right">0</td><td class="py-1 px-1.5 text-right">0.00</td><td class="py-1 px-2 text-right">0.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="ply-status" class="text-[10px] mono text-slate-400 truncate">ASCII PLY (x,y,z,nx,ny,nz,r,g,b,intensity) ready.</div>
+  </div>
+
+  <!-- Bottom-Left Legend -->
+  <div class="fixed bottom-3 left-3 z-20 hidden sm:flex flex-wrap items-center gap-3 glass rounded-xl px-3.5 py-2 text-[11px] text-slate-300">
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block"></span>Concrete/Drywall</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>Glass (&rho;=0.96)</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>Curtain (&rho;=0.22)</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-400 inline-block"></span>Bistatic Rx</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-purple-400 inline-block"></span>NLOS Ghost</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>4D Doppler</span>
+    <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 bg-lime-400 inline-block"></span>A* Path</span>
+  </div>
+
+  <!-- Bottom-Right Mobile / Manual D-Pad -->
+  <div id="dpad" class="fixed bottom-3 right-3 z-30 hidden glass rounded-2xl p-2 grid grid-cols-3 gap-1 w-32 h-32">
+    <button data-key="KeyQ" class="dpad-btn rounded-lg bg-slate-900 border border-slate-800 text-[11px] mono text-slate-400">&#8634;</button>
+    <button data-key="KeyW" class="dpad-btn rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold">&#9650;</button>
+    <button data-key="KeyE" class="dpad-btn rounded-lg bg-slate-900 border border-slate-800 text-[11px] mono text-slate-400">&#8635;</button>
+    <button data-key="KeyA" class="dpad-btn rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold">&#9664;</button>
+    <div class="rounded-lg bg-slate-950/60 flex items-center justify-center text-[9px] mono text-slate-500">NAV</div>
+    <button data-key="KeyD" class="dpad-btn rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold">&#9654;</button>
+    <div></div>
+    <button data-key="KeyS" class="dpad-btn rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold">&#9660;</button>
+    <div></div>
+  </div>
+
+  <script>
+    const WORLD = { width: 32, height: 4.2, depth: 20 };
+    const STATE = {
+      paused: false,
+      autoMode: true,
+      camMode: 'overview',
+      showVoxels: true,
+      plannerEnabled: true,
+      showPathVis: true,
+      avoidDynamicInAStar: true,
+      safetyInflation: 1.05,
+      nlos: true,
+      materialId: true,
+      flashMode: false,
+      dopplerFilter: true,
+      tomography: true,
+      motionComp: true,
+      gfbContours: true,
+      freqKhz: 21.0,
+      bwKhz: 6.0,
+      maxRange: 30.48,
+      coneHalfAngleDeg: 12,
+      ambientTempC: 20.0,
+      plumeDeltaT: 5.0,
+      rhPct: 50,
+      contourInterval: 0.50,
+      humanCount: 3,
+      walkSpeed: 1.8,
+      simTime: 0,
+      sensorMode: 'cone',
+      wallAlpha: 0.20,
+      wallScatter: 0.25,
+      voxelSize: 0.85,
+      gifDuration: 3.0,
+      splatFlatness: 0.00,
+      splatSizeScale: 1.00,
+      incidentEnergyFade: 1.00,
+      sliceElevation: 4.20,
+      wallXrayOpacity: 0.55,
+      thruWallLowFreq: true,
+      bistaticRelay: true,
+      timeReversal: false,
+      focalX: 11.0,
+      focalZ: -5.5,
+      showShadowVoxels: false,
+      showStreamlines: true,
+      showSplHud: true,
+      showDetLabels: true,
+      plyHorizResDeg: 1.0,
+      plyVertResDeg: 1.0,
+      plyIntensityGain: 1.0,
+      diffuseLobes: 3,
+      thermalRefraction: true,
+      showRayPaths: true,
+    };
+
+    const MATERIALS = {
+      concrete: { name: 'Concrete', rho: 0.94, tauLF: 0.08, color: 0xcbd5e1, hex: '#cbd5e1', layer: 'BREAKLINE_WALL' },
+      glass:    { name: 'Glass',    rho: 0.96, tauLF: 0.35, color: 0x22d3ee, hex: '#22d3ee', layer: 'BREAKLINE_GLASS' },
+      drywall:  { name: 'Drywall',  rho: 0.85, tauLF: 0.52, color: 0x94a3b8, hex: '#94a3b8', layer: 'BREAKLINE_WALL' },
+      curtain:  { name: 'Curtain',  rho: 0.22, tauLF: 0.78, color: 0x34d399, hex: '#34d399', layer: 'BREAKLINE_CURTAIN' },
+    };
+
+    const WALL_SEGMENTS = [
+      { id: 'W_NORTH',   x1: -16, z1: -10, x2:  16, z2: -10, mat: 'concrete', h: 4.0 },
+      { id: 'W_EAST',    x1:  16, z1: -10, x2:  16, z2:  10, mat: 'concrete', h: 4.0 },
+      { id: 'W_SOUTH',   x1:  16, z1:  10, x2: -16, z2:  10, mat: 'concrete', h: 4.0 },
+      { id: 'W_WEST',    x1: -16, z1:  10, x2: -16, z2: -10, mat: 'concrete', h: 4.0 },
+      { id: 'GLS_N',     x1:   2, z1:  -9.8, x2:  2, z2:  -1.5, mat: 'glass', h: 3.6 },
+      { id: 'GLS_S',     x1:   2, z1:   2.5, x2:  2, z2:   9.8, mat: 'glass', h: 3.6 },
+      { id: 'NLOS_V',    x1:   8.5, z1: -10, x2: 8.5, z2: -2.0, mat: 'concrete', h: 4.0 },
+      { id: 'NLOS_H',    x1:   8.5, z1: -2.0, x2: 12.5, z2: -2.0, mat: 'drywall', h: 4.0 },
+      { id: 'CURTAIN_W', x1:  -8, z1:  -9.8, x2: -8, z2: -4.2, mat: 'curtain', h: 3.6 },
+      { id: 'PILLAR_C',  x1:  -4, z1:   3.0, x2: -1, z2:  3.0, mat: 'drywall', h: 3.8 },
+    ];
+
+    const PLUME = { x: 5.5, z: 3.5, radius: 3.2 };
+    const keys = {};
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050914);
+    scene.fog = new THREE.FogExp2(0x050914, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(-19, 15, 19);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    let controls;
+    if (THREE.OrbitControls) {
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+    } else {
+      const targetVec = new THREE.Vector3(0, 1.0, 0);
+      controls = {
+        target: targetVec,
+        enableDamping: false,
+        dampingFactor: 0.07,
+        maxPolarAngle: Math.PI / 2 - 0.03,
+        update() { camera.lookAt(targetVec); }
+      };
+    }
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    controls.target.set(0, 1.0, 0);
+
+    const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.65);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
+    dirLight.position.set(12, 22, 10);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.left = -20; dirLight.shadow.camera.right = 20;
+    dirLight.shadow.camera.top = 15; dirLight.shadow.camera.bottom = -15;
+    scene.add(dirLight);
+
+    const floorMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(WORLD.width, WORLD.depth),
+      new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.88, metalness: 0.12 })
+    );
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const grid = new THREE.GridHelper(32, 32, 0x1e293b, 0x101829);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    const wallMeshes = [];
+    for (const w of WALL_SEGMENTS) {
+      const dx = w.x2 - w.x1, dz = w.z2 - w.z1;
+      const len = Math.hypot(dx, dz);
+      const angle = Math.atan2(dz, dx);
+      const geo = new THREE.BoxGeometry(len, w.h, 0.16);
+      let mat;
+      if (w.mat === 'glass') {
+        mat = new THREE.MeshStandardMaterial({
+          color: 0x22d3ee, transparent: true, opacity: 0.24,
+          roughness: 0.12, metalness: 0.2, side: THREE.DoubleSide
+        });
+      } else if (w.mat === 'curtain') {
+        mat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.95, transparent: true, opacity: 0.92 });
+      } else if (w.mat === 'drywall') {
+        mat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, transparent: true, opacity: 0.75 });
+      } else {
+        mat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, transparent: true, opacity: 0.55 });
+      }
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set((w.x1 + w.x2) / 2, w.h / 2, (w.z1 + w.z2) / 2);
+      mesh.rotation.y = -angle;
+      mesh.castShadow = w.mat !== 'glass';
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      wallMeshes.push({ mesh, seg: w });
+
+      if (w.mat === 'glass') {
+        const edges = new THREE.EdgesGeometry(geo);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 }));
+        line.position.copy(mesh.position);
+        line.rotation.copy(mesh.rotation);
+        scene.add(line);
+      }
+    }
+
+    const plumeMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(PLUME.radius, PLUME.radius * 0.7, 3.8, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })
+    );
+    plumeMesh.position.set(PLUME.x, 1.9, PLUME.z);
+    scene.add(plumeMesh);
+
+    const smokeCount = 220;
+    const smokeGeo = new THREE.BufferGeometry();
+    const smokePos = new Float32Array(smokeCount * 3);
+    const smokePhase = new Float32Array(smokeCount);
+    const smokeRad = new Float32Array(smokeCount);
+    for (let i = 0; i < smokeCount; i++) {
+      smokePhase[i] = Math.random() * Math.PI * 2;
+      smokeRad[i] = 0.35 + Math.random() * (PLUME.radius - 0.35);
+      smokePos[i * 3]     = PLUME.x + Math.cos(smokePhase[i]) * smokeRad[i];
+      smokePos[i * 3 + 1] = 0.25 + Math.random() * 3.4;
+      smokePos[i * 3 + 2] = PLUME.z + Math.sin(smokePhase[i]) * smokeRad[i];
+    }
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+    const smokeMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 1.5, transparent: true, opacity: 0.0, depthWrite: false });
+    scene.add(new THREE.Points(smokeGeo, smokeMat));
+
+    const slicePlaneMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(WORLD.width, WORLD.depth),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false })
+    );
+    slicePlaneMesh.rotation.x = -Math.PI / 2;
+    slicePlaneMesh.visible = false;
+    scene.add(slicePlaneMesh);
+
+    const RELAY_NODE = { x: 12.2, y: 1.2, z: -6.0 };
+    const relayGroup = new THREE.Group();
+    const relayPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.10, 0.14, 1.35, 12),
+      new THREE.MeshStandardMaterial({ color: 0x14b8a6, metalness: 0.5, roughness: 0.35 })
+    );
+    relayPost.position.y = 0.675;
+    const relayBeacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0x2dd4bf, wireframe: true })
+    );
+    relayBeacon.position.y = 1.42;
+    relayGroup.add(relayPost, relayBeacon);
+    relayGroup.position.set(RELAY_NODE.x, 0, RELAY_NODE.z);
+    scene.add(relayGroup);
+
+    const bistaticLineMat = new THREE.LineBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.35 });
+    const bistaticLine = new THREE.Line(new THREE.BufferGeometry(), bistaticLineMat);
+    scene.add(bistaticLine);
+
+    const focalMarker = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 1),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true, transparent: true, opacity: 0.85 })
+    );
+    focalMarker.position.set(STATE.focalX, 1.0, STATE.focalZ);
+    focalMarker.visible = false;
+    scene.add(focalMarker);
+
+    const thruWallGroup = new THREE.Group();
+    scene.add(thruWallGroup);
+
+    const streamlineGroup = new THREE.Group();
+    scene.add(streamlineGroup);
+    const streamlines = [];
+    for (let s = 0; s < 14; s++) {
+      const ang = (s / 14) * Math.PI * 2;
+      const rad = 0.7 + (s % 3) * 0.85;
+      const pts = [];
+      for (let k = 0; k <= 12; k++) {
+        const f = k / 12;
+        const twist = ang + f * 2.2;
+        const rCur = rad * (1 - 0.25 * f) + f * 1.4;
+        pts.push(new THREE.Vector3(
+          PLUME.x + Math.cos(twist) * rCur,
+          0.15 + f * 3.5,
+          PLUME.z + Math.sin(twist) * rCur
+        ));
+      }
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.35 })
+      );
+      streamlineGroup.add(line);
+      streamlines.push({ line, phase: s * 0.45 });
+    }
+
+    let vCols = 0, vRows = 0, vLayers = 0, vTotal = 0;
+    let vEnergy = new Float32Array(0);
+    let vOccluded = new Uint8Array(0);
+    let vDirX = new Float32Array(0);
+    let vDirZ = new Float32Array(0);
+    let vInstanced = null;
+    const intensityGroup = new THREE.Group();
+    scene.add(intensityGroup);
+    const intensityArrows = [];
+
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+
+    function rebuildVoxelGrid(newSize) {
+      STATE.voxelSize = newSize;
+      if (vInstanced) {
+        scene.remove(vInstanced);
+        vInstanced.geometry.dispose();
+        vInstanced.material.dispose();
+      }
+      while (intensityGroup.children.length) {
+        intensityGroup.remove(intensityGroup.children[0]);
+      }
+      intensityArrows.length = 0;
+
+      vCols = Math.ceil(WORLD.width / newSize);
+      vRows = Math.ceil(WORLD.depth / newSize);
+      vLayers = Math.ceil(WORLD.height / newSize);
+      vTotal = vCols * vRows * vLayers;
+      vEnergy = new Float32Array(vTotal);
+      vOccluded = new Uint8Array(vTotal);
+      vDirX = new Float32Array(vTotal);
+      vDirZ = new Float32Array(vTotal);
+
+      vInstanced = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false }),
+        vTotal
+      );
+      vInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < vTotal; i++) {
+        dummy.scale.set(0, 0, 0);
+        dummy.updateMatrix();
+        vInstanced.setMatrixAt(i, dummy.matrix);
+        vInstanced.setColorAt(i, tmpColor.setHex(0x06b6d4));
+      }
+      scene.add(vInstanced);
+
+      for (let k = 0; k < 120; k++) {
+        const arrow = new THREE.ArrowHelper(
+          new THREE.Vector3(1, 0, 0),
+          new THREE.Vector3(0, -10, 0),
+          newSize * 0.85,
+          0xfacc15,
+          0.22,
+          0.14
+        );
+        arrow.visible = false;
+        intensityGroup.add(arrow);
+        intensityArrows.push(arrow);
+      }
+    }
+    rebuildVoxelGrid(STATE.voxelSize);
+
+    function voxelIndexAt(px, py, pz) {
+      const vs = STATE.voxelSize;
+      const vx = Math.floor((px + WORLD.width / 2) / vs);
+      const vy = Math.floor(py / vs);
+      const vz = Math.floor((pz + WORLD.depth / 2) / vs);
+      if (vx < 0 || vx >= vCols || vy < 0 || vy >= vLayers || vz < 0 || vz >= vRows) return -1;
+      return vy * (vCols * vRows) + vz * vCols + vx;
+    }
+
+    function depositVoxel(pos, delta, dirX = 1, dirZ = 0) {
+      if (!STATE.showVoxels && STATE.sensorMode !== 'vector') return;
+      const idx = voxelIndexAt(pos.x, pos.y, pos.z);
+      if (idx < 0) return;
+      vEnergy[idx] = Math.min(1.0, vEnergy[idx] + delta);
+      vOccluded[idx] = 0;
+      vDirX[idx] = vDirX[idx] * 0.65 + dirX * 0.35;
+      vDirZ[idx] = vDirZ[idx] * 0.65 + dirZ * 0.35;
+    }
+
+    function markShadowAlongRay(startX, startZ, dx, dz, startDist, endDist) {
+      if (!STATE.showShadowVoxels) return;
+      const vs = STATE.voxelSize;
+      for (let d = startDist + vs * 0.6; d <= endDist; d += vs) {
+        const idx = voxelIndexAt(startX + dx * d, 0.9, startZ + dz * d);
+        if (idx >= 0 && vEnergy[idx] < 0.08) {
+          vOccluded[idx] = 1;
+        }
+      }
+    }
+
+    function updateVoxels(dt) {
+      if (!vInstanced) return;
+      vInstanced.visible = STATE.showVoxels;
+      const vs = STATE.voxelSize;
+      const stride = vCols * vRows;
+      const volume = WORLD.width * WORLD.height * WORLD.depth;
+      const surfaceArea = 2 * (WORLD.width * WORLD.height + WORLD.depth * WORLD.height + WORLD.width * WORLD.depth);
+      const alphaBar = Math.min(0.95, Math.max(0.02, STATE.wallAlpha));
+      const eyringRt60 = (0.161 * volume) / Math.max(1, -surfaceArea * Math.log(1 - alphaBar));
+      const decayRate = Math.min(3.5, Math.max(0.18, (13.8155 / Math.max(0.25, eyringRt60)) * 0.22));
+      let arrowCursor = 0;
+
+      for (let i = 0; i < vTotal; i++) {
+        let e = vEnergy[i];
+        const vy = Math.floor(i / stride);
+        const rem = i % stride;
+        const vz = Math.floor(rem / vCols);
+        const vx = rem % vCols;
+        const wx = -WORLD.width / 2 + (vx + 0.5) * vs;
+        const wy = (vy + 0.5) * vs;
+        const wz = -WORLD.depth / 2 + (vz + 0.5) * vs;
+        const aboveSlice = wy > STATE.sliceElevation;
+
+        if (e > 0.01) {
+          e = Math.max(0, e - dt * decayRate);
+          vEnergy[i] = e;
+          if (STATE.showVoxels) {
+            if (aboveSlice) {
+              dummy.scale.set(0, 0, 0);
+            } else {
+              dummy.position.set(wx, wy, wz);
+              const sc = vs * (0.28 + 0.55 * e);
+              dummy.scale.set(sc, sc, sc);
+            }
+            dummy.updateMatrix();
+            vInstanced.setMatrixAt(i, dummy.matrix);
+            tmpColor.setHSL(0.55 - e * 0.42, 0.9, 0.45 + e * 0.2);
+            vInstanced.setColorAt(i, tmpColor);
+          }
+
+          if (!aboveSlice && STATE.sensorMode === 'vector' && e > 0.22 && vy === 1 && arrowCursor < intensityArrows.length) {
+            const arr = intensityArrows[arrowCursor++];
+            const mag = Math.hypot(vDirX[i], vDirZ[i]) || 1;
+            arr.position.set(wx, wy, wz);
+            arr.setDirection(new THREE.Vector3(vDirX[i] / mag, 0, vDirZ[i] / mag));
+            arr.setLength(vs * (0.45 + 0.55 * e), 0.2, 0.12);
+            arr.visible = true;
+          }
+        } else if (STATE.showShadowVoxels && !aboveSlice && vy === 1 && vOccluded[i] === 1) {
+          dummy.position.set(wx, wy, wz);
+          const sc = vs * 0.22;
+          dummy.scale.set(sc, sc, sc);
+          dummy.updateMatrix();
+          vInstanced.setMatrixAt(i, dummy.matrix);
+          tmpColor.setHex(0x6366f1);
+          vInstanced.setColorAt(i, tmpColor);
+        } else if (vEnergy[i] > 0 || STATE.showShadowVoxels) {
+          vEnergy[i] = 0;
+          dummy.scale.set(0, 0, 0);
+          dummy.updateMatrix();
+          vInstanced.setMatrixAt(i, dummy.matrix);
+        }
+      }
+      for (let k = arrowCursor; k < intensityArrows.length; k++) {
+        intensityArrows[k].visible = false;
+      }
+      if (STATE.showVoxels) {
+        vInstanced.instanceMatrix.needsUpdate = true;
+        if (vInstanced.instanceColor) vInstanced.instanceColor.needsUpdate = true;
+      }
+    }
+
+    const humans = [];
+    const humanGroup = new THREE.Group();
+    scene.add(humanGroup);
+
+    function rebuildHumans(count) {
+      while (humanGroup.children.length) humanGroup.remove(humanGroup.children[0]);
+      humans.length = 0;
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+        const body = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.26, 1.35, 12),
+          bodyMat
+        );
+        body.position.y = 0.7;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.18, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a })
+        );
+        head.position.y = 1.55;
+        mesh.add(body, head);
+        const angle = (i / Math.max(1, count)) * Math.PI * 2;
+        const pos = new THREE.Vector3(Math.cos(angle) * 6 - 2, 0, Math.sin(angle) * 4.5);
+        mesh.position.copy(pos);
+        humanGroup.add(mesh);
+        humans.push({ mesh, bodyMat, pos, dir: angle + Math.PI / 2, radius: 0.35 });
+      }
+    }
+    rebuildHumans(STATE.humanCount);
+
+    const rover = {
+      pos: new THREE.Vector3(-12, 0.35, 0.5),
+      vel: new THREE.Vector3(0, 0, 0),
+      yaw: 0,
+      speed: 2.1,
+      radius: 0.52,
+      goalIdx: 0,
+      customGoal: null,
+      activePath: [],
+      collisionHits: 0,
+      lastContactLabel: 'NONE',
+      contactFlashTimer: 0,
+      minClearance: 2.40,
+    };
+
+    const SURVEY_GOALS = [
+      new THREE.Vector3( -3.5, 0.35, -3.5),
+      new THREE.Vector3(  6.5, 0.35,  5.5),
+      new THREE.Vector3( 12.5, 0.35, -6.2),
+      new THREE.Vector3(  4.5, 0.35, -6.2),
+      new THREE.Vector3( -6.5, 0.35,  6.2),
+      new THREE.Vector3(-12.5, 0.35,  0.5),
+    ];
+
+    const roverGroup = new THREE.Group();
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.34, 0.68),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 })
+    );
+    roverGroup.add(chassis);
+
+    const arrayBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.16, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6 })
+    );
+    arrayBar.position.set(0.38, 0.25, 0);
+    roverGroup.add(arrayBar);
+
+    const bumperMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.32, wireframe: true });
+    const bumperRing = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.28, 24, 1, true), bumperMat);
+    bumperRing.position.y = 0.08;
+    roverGroup.add(bumperRing);
+
+    const headLight = new THREE.SpotLight(0x38bdf8, 1.8, 22, Math.PI / 5, 0.4);
+    headLight.position.set(0.42, 0.3, 0);
+    headLight.target.position.set(6, 0.3, 0);
+    roverGroup.add(headLight);
+    roverGroup.add(headLight.target);
+
+    const coneGeo = new THREE.ConeGeometry(1, 1, 24, 1, true);
+    coneGeo.translate(0, -0.5, 0);
+    coneGeo.rotateZ(Math.PI / 2);
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false });
+    const coneMesh = new THREE.Mesh(coneGeo, coneMat);
+    coneMesh.position.set(0.42, 0.25, 0);
+    roverGroup.add(coneMesh);
+
+    const omniMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(5.5, 24, 14),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.12, wireframe: true })
+    );
+    omniMesh.position.set(0, 0.4, 0);
+    omniMesh.visible = false;
+    roverGroup.add(omniMesh);
+
+    const dopplerFanMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 8.5, 32, 1, -Math.PI * 0.22, Math.PI * 0.44),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    );
+    dopplerFanMesh.rotation.x = -Math.PI / 2;
+    dopplerFanMesh.position.y = 0.06;
+    dopplerFanMesh.visible = false;
+    roverGroup.add(dopplerFanMesh);
+
+    scene.add(roverGroup);
+
+    const pathLineMat = new THREE.LineBasicMaterial({ color: 0xa3e635, linewidth: 2 });
+    const pathLine = new THREE.Line(new THREE.BufferGeometry(), pathLineMat);
+    scene.add(pathLine);
+
+    const goalMarker = new THREE.Mesh(
+      new THREE.RingGeometry(0.25, 0.52, 24),
+      new THREE.MeshBasicMaterial({ color: 0xa3e635, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    goalMarker.rotation.x = -Math.PI / 2;
+    goalMarker.position.y = 0.04;
+    scene.add(goalMarker);
+
+    function pointToSegmentDistSq(px, pz, x1, z1, x2, z2) {
+      const vx = x2 - x1, vz = z2 - z1;
+      const lenSq = vx * vx + vz * vz;
+      if (lenSq < 1e-6) return (px - x1) ** 2 + (pz - z1) ** 2;
+      let t = ((px - x1) * vx + (pz - z1) * vz) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      const cx = x1 + t * vx, cz = z1 + t * vz;
+      return (px - cx) ** 2 + (pz - cz) ** 2;
+    }
+
+    function computeMinClearance(px, pz) {
+      let minD = 999;
+      for (const seg of WALL_SEGMENTS) {
+        const d = Math.sqrt(pointToSegmentDistSq(px, pz, seg.x1, seg.z1, seg.x2, seg.z2)) - 0.09 - rover.radius;
+        if (d < minD) minD = d;
+      }
+      for (const h of humans) {
+        const d = Math.hypot(px - h.pos.x, pz - h.pos.z) - h.radius - rover.radius;
+        if (d < minD) minD = d;
+      }
+      return Math.max(0, minD);
+    }
+
+    const NAV_RES = 0.65;
+    const navCols = Math.floor(WORLD.width / NAV_RES);
+    const navRows = Math.floor(WORLD.depth / NAV_RES);
+
+    function gridToWorld(gx, gz) {
+      return {
+        x: -WORLD.width / 2 + (gx + 0.5) * NAV_RES,
+        z: -WORLD.depth / 2 + (gz + 0.5) * NAV_RES,
+      };
+    }
+
+    function worldToGrid(wx, wz) {
+      const gx = Math.max(0, Math.min(navCols - 1, Math.floor((wx + WORLD.width / 2) / NAV_RES)));
+      const gz = Math.max(0, Math.min(navRows - 1, Math.floor((wz + WORLD.depth / 2) / NAV_RES)));
+      return { gx, gz };
+    }
+
+    function isCellBlocked(gx, gz, inflation) {
+      const wp = gridToWorld(gx, gz);
+      const clearanceLimit = inflation + 0.08;
+      for (const seg of WALL_SEGMENTS) {
+        const d = Math.sqrt(pointToSegmentDistSq(wp.x, wp.z, seg.x1, seg.z1, seg.x2, seg.z2));
+        if (d < clearanceLimit) return true;
+      }
+      if (STATE.avoidDynamicInAStar) {
+        for (const h of humans) {
+          if (Math.hypot(wp.x - h.pos.x, wp.z - h.pos.z) < h.radius + inflation * 0.85) return true;
+        }
+      }
+      return false;
+    }
+
+    function findNearestFreeCell(sx, sz, inflation) {
+      if (!isCellBlocked(sx, sz, inflation)) return { gx: sx, gz: sz };
+      for (let rad = 1; rad <= 6; rad++) {
+        for (let dz = -rad; dz <= rad; dz++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            const nx = sx + dx, nz = sz + dz;
+            if (nx >= 0 && nx < navCols && nz >= 0 && nz < navRows && !isCellBlocked(nx, nz, inflation)) {
+              return { gx: nx, gz: nz };
+            }
+          }
+        }
+      }
+      return { gx: sx, gz: sz };
+    }
+
+    class MinHeap {
+      constructor(scoreArr) {
+        this.scores = scoreArr;
+        this.heap = [];
+        this.pos = new Int32Array(scoreArr.length).fill(-1);
+      }
+      push(node) {
+        if (this.pos[node] !== -1) {
+          this.heapifyUp(this.pos[node]);
+          return;
+        }
+        this.pos[node] = this.heap.length;
+        this.heap.push(node);
+        this.heapifyUp(this.heap.length - 1);
+      }
+      pop() {
+        if (this.heap.length === 0) return -1;
+        const top = this.heap[0];
+        this.pos[top] = -1;
+        const last = this.heap.pop();
+        if (this.heap.length > 0) {
+          this.heap[0] = last;
+          this.pos[last] = 0;
+          this.heapifyDown(0);
+        }
+        return top;
+      }
+      heapifyUp(i) {
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (this.scores[this.heap[i]] < this.scores[this.heap[p]]) {
+            const tmp = this.heap[i];
+            this.heap[i] = this.heap[p];
+            this.heap[p] = tmp;
+            this.pos[this.heap[i]] = i;
+            this.pos[this.heap[p]] = p;
+            i = p;
+          } else break;
+        }
+      }
+      heapifyDown(i) {
+        const n = this.heap.length;
+        while (true) {
+          let smallest = i;
+          const l = (i << 1) + 1;
+          const r = l + 1;
+          if (l < n && this.scores[this.heap[l]] < this.scores[this.heap[smallest]]) smallest = l;
+          if (r < n && this.scores[this.heap[r]] < this.scores[this.heap[smallest]]) smallest = r;
+          if (smallest !== i) {
+            const tmp = this.heap[i];
+            this.heap[i] = this.heap[smallest];
+            this.heap[smallest] = tmp;
+            this.pos[this.heap[i]] = i;
+            this.pos[this.heap[smallest]] = smallest;
+            i = smallest;
+          } else break;
+        }
+      }
+      get length() { return this.heap.length; }
+    }
+
+    function planAStarPath(startPos, goalPos) {
+      const infl = STATE.safetyInflation;
+      const sRaw = worldToGrid(startPos.x, startPos.z);
+      const gRaw = worldToGrid(goalPos.x, goalPos.z);
+      const start = findNearestFreeCell(sRaw.gx, sRaw.gz, infl * 0.72);
+      const goal = findNearestFreeCell(gRaw.gx, gRaw.gz, infl);
+
+      const total = navCols * navRows;
+      const gScore = new Float32Array(total).fill(Infinity);
+      const fScore = new Float32Array(total).fill(Infinity);
+      const cameFrom = new Int32Array(total).fill(-1);
+      const closed = new Uint8Array(total);
+      const open = new MinHeap(fScore);
+
+      const idx = (x, y) => y * navCols + x;
+      const sIdx = idx(start.gx, start.gz);
+      const gIdx = idx(goal.gx, goal.gz);
+
+      const heur = (ax, ay) => Math.hypot(goal.gx - ax, goal.gz - ay);
+      gScore[sIdx] = 0;
+      fScore[sIdx] = heur(start.gx, start.gz);
+      open.push(sIdx);
+
+      const dirs = [
+        [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+        [1, 1, Math.SQRT2], [-1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, -1, Math.SQRT2]
+      ];
+
+      while (open.length > 0) {
+        const curr = open.pop();
+        if (curr === -1) break;
+        if (curr === gIdx) {
+          const pts = [];
+          let c = curr;
+          while (c !== -1) {
+            const cx = c % navCols;
+            const cy = Math.floor(c / navCols);
+            const wp = gridToWorld(cx, cy);
+            pts.push(new THREE.Vector3(wp.x, 0.22, wp.z));
+            c = cameFrom[c];
+          }
+          pts.reverse();
+          pts.push(new THREE.Vector3(goalPos.x, 0.22, goalPos.z));
+          return pts;
+        }
+        closed[curr] = 1;
+        const cx = curr % navCols;
+        const cy = Math.floor(curr / navCols);
+
+        for (const [dx, dz, stepCost] of dirs) {
+          const nx = cx + dx, nz = cy + dz;
+          if (nx < 0 || nx >= navCols || nz < 0 || nz >= navRows) continue;
+          const nIdx = idx(nx, nz);
+          if (closed[nIdx]) continue;
+          if (isCellBlocked(nx, nz, infl)) continue;
+          if (dx !== 0 && dz !== 0 && (isCellBlocked(cx + dx, cy, infl) || isCellBlocked(cx, cy + dz, infl))) continue;
+
+          const tentativeG = gScore[curr] + stepCost;
+          if (tentativeG < gScore[nIdx]) {
+            cameFrom[nIdx] = curr;
+            gScore[nIdx] = tentativeG;
+            fScore[nIdx] = tentativeG + heur(nx, nz);
+            open.push(nIdx);
+          }
+        }
+      }
+      return [new THREE.Vector3(startPos.x, 0.22, startPos.z), new THREE.Vector3(goalPos.x, 0.22, goalPos.z)];
+    }
+
+    function getCurrentGoal() {
+      return rover.customGoal || SURVEY_GOALS[rover.goalIdx % SURVEY_GOALS.length];
+    }
+
+    function refreshPath() {
+      const g = getCurrentGoal();
+      goalMarker.position.set(g.x, 0.04, g.z);
+      if (STATE.plannerEnabled) {
+        rover.activePath = planAStarPath(rover.pos, g);
+      } else {
+        rover.activePath = [new THREE.Vector3(rover.pos.x, 0.22, rover.pos.z), new THREE.Vector3(g.x, 0.22, g.z)];
+      }
+      const linePts = rover.activePath.map(p => new THREE.Vector3(p.x, 0.14, p.z));
+      pathLine.geometry.dispose();
+      pathLine.geometry = new THREE.BufferGeometry().setFromPoints(linePts);
+      pathLine.visible = STATE.showPathVis;
+      goalMarker.visible = STATE.showPathVis;
+      document.getElementById('m-plan-status').textContent =
+        `PLAN: ${STATE.plannerEnabled ? 'A* ACTIVE' : 'DIRECT'} (${rover.activePath.length} pts)`;
+    }
+
+    function resolveCollisions(pos, radius, skipHumanIdx = -1) {
+      let hitMat = null;
+      const wallHalfThick = 0.09;
+      const minWallDist = radius + wallHalfThick;
+      for (const seg of WALL_SEGMENTS) {
+        const vx = seg.x2 - seg.x1, vz = seg.z2 - seg.z1;
+        const lenSq = vx * vx + vz * vz;
+        if (lenSq < 1e-6) continue;
+        let t = ((pos.x - seg.x1) * vx + (pos.z - seg.z1) * vz) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const cx = seg.x1 + t * vx, cz = seg.z1 + t * vz;
+        const dx = pos.x - cx, dz = pos.z - cz;
+        const dist = Math.hypot(dx, dz);
+        if (dist < minWallDist) {
+          const nx = dist > 1e-5 ? dx / dist : 0;
+          const nz = dist > 1e-5 ? dz / dist : 1;
+          pos.x = cx + nx * minWallDist;
+          pos.z = cz + nz * minWallDist;
+          hitMat = seg.mat;
+        }
+      }
+      for (let i = 0; i < humans.length; i++) {
+        if (i === skipHumanIdx) continue;
+        const h = humans[i];
+        const dx = pos.x - h.pos.x, dz = pos.z - h.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const minObjDist = radius + h.radius;
+        if (dist < minObjDist) {
+          const nx = dist > 1e-5 ? dx / dist : 1;
+          const nz = dist > 1e-5 ? dz / dist : 0;
+          pos.x = h.pos.x + nx * minObjDist;
+          pos.z = h.pos.z + nz * minObjDist;
+          hitMat = hitMat || 'human';
+        }
+      }
+      if (skipHumanIdx >= 0) {
+        const dx = pos.x - rover.pos.x, dz = pos.z - rover.pos.z;
+        const dist = Math.hypot(dx, dz);
+        const minRDist = radius + rover.radius;
+        if (dist < minRDist) {
+          const nx = dist > 1e-5 ? dx / dist : 1;
+          const nz = dist > 1e-5 ? dz / dist : 0;
+          pos.x = rover.pos.x + nx * minRDist;
+          pos.z = rover.pos.z + nz * minRDist;
+          hitMat = hitMat || 'rover';
+        }
+      }
+      return hitMat;
+    }
+
+    function computeRepulsiveAvoidance(px, pz) {
+      let rx = 0, rz = 0;
+      const influence = STATE.safetyInflation + 0.45;
+      for (const seg of WALL_SEGMENTS) {
+        const vx = seg.x2 - seg.x1, vz = seg.z2 - seg.z1;
+        const lenSq = vx * vx + vz * vz;
+        let t = lenSq > 1e-6 ? ((px - seg.x1) * vx + (pz - seg.z1) * vz) / lenSq : 0;
+        t = Math.max(0, Math.min(1, t));
+        const cx = seg.x1 + t * vx, cz = seg.z1 + t * vz;
+        const dx = px - cx, dz = pz - cz;
+        const d = Math.hypot(dx, dz);
+        if (d < influence && d > 1e-4) {
+          const push = ((influence - d) / influence) ** 2 * 2.2;
+          rx += (dx / d) * push;
+          rz += (dz / d) * push;
+        }
+      }
+      if (STATE.avoidDynamicInAStar) {
+        for (const h of humans) {
+          const dx = px - h.pos.x, dz = pz - h.pos.z;
+          const d = Math.hypot(dx, dz);
+          const hInf = influence + h.radius;
+          if (d < hInf && d > 1e-4) {
+            const push = ((hInf - d) / hInf) ** 2 * 2.6;
+            rx += (dx / d) * push;
+            rz += (dz / d) * push;
+          }
+        }
+      }
+      return { rx, rz };
+    }
+
+    const rirRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.4, 0.65, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+    );
+    rirRing.rotation.x = -Math.PI / 2;
+    scene.add(rirRing);
+    let rirWaveRadius = -1;
+
+    const MAX_SPLATS = 1400;
+    const splatMesh = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(1, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 }),
+      MAX_SPLATS
+    );
+    splatMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < MAX_SPLATS; i++) {
+      dummy.scale.set(0, 0, 0);
+      dummy.updateMatrix();
+      splatMesh.setMatrixAt(i, dummy.matrix);
+      splatMesh.setColorAt(i, tmpColor.setHex(0x94a3b8));
+    }
+    if (splatMesh.instanceColor) {
+      splatMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
+    scene.add(splatMesh);
+
+    const splats = [];
+    const splatCells = new Set();
+    const WHITE_COLOR = new THREE.Color(0xffffff);
+
+    const detLabelsLayer = document.getElementById('det-labels-layer');
+    const detLabels = [];
+    const detCooldowns = new Map();
+    const MAX_DET_LABELS = 28;
+    const DET_TTL = 2.0;
+    const projVec = new THREE.Vector3();
+
+    function emitDetectionLabel(labelName, confidencePct, worldPos, colorHex) {
+      if (!STATE.showDetLabels) return;
+      const pct = Math.max(5, Math.min(100, Math.round(confidencePct)));
+      const bucketKey = `${labelName}:${Math.round(worldPos.x * 0.8)}:${Math.round(worldPos.z * 0.8)}`;
+      const lastTime = detCooldowns.get(bucketKey) || -99;
+      if (STATE.simTime - lastTime < 0.55) return;
+      detCooldowns.set(bucketKey, STATE.simTime);
+
+      if (detLabels.length >= MAX_DET_LABELS) {
+        const oldest = detLabels.shift();
+        if (oldest && oldest.el && oldest.el.parentNode) oldest.el.parentNode.removeChild(oldest.el);
+      }
+
+      const el = document.createElement('div');
+      el.className = 'det-tag';
+      el.style.color = colorHex;
+      el.style.borderColor = colorHex;
+      el.textContent = `${labelName}-${pct}%`;
+      detLabelsLayer.appendChild(el);
+
+      detLabels.push({
+        el,
+        pos: worldPos.clone(),
+        age: 0,
+        ttl: DET_TTL,
+      });
+    }
+
+    function updateDetectionLabels(dt) {
+      if (!STATE.showDetLabels) {
+        for (let i = detLabels.length - 1; i >= 0; i--) {
+          const item = detLabels[i];
+          if (item.el && item.el.parentNode) item.el.parentNode.removeChild(item.el);
+          detLabels.splice(i, 1);
+        }
+        return;
+      }
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = detLabels.length - 1; i >= 0; i--) {
+        const item = detLabels[i];
+        item.age += dt;
+        if (item.age >= item.ttl) {
+          if (item.el && item.el.parentNode) item.el.parentNode.removeChild(item.el);
+          detLabels.splice(i, 1);
+          continue;
+        }
+        const progress = item.age / item.ttl;
+        projVec.copy(item.pos);
+        projVec.y += progress * 0.55;
+        projVec.project(camera);
+
+        if (projVec.z > 1 || item.pos.y > STATE.sliceElevation) {
+          item.el.style.display = 'none';
+          continue;
+        }
+
+        const sx = (projVec.x * 0.5 + 0.5) * w;
+        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        item.el.style.display = 'block';
+        item.el.style.left = `${sx.toFixed(1)}px`;
+        item.el.style.top = `${sy.toFixed(1)}px`;
+        item.el.style.opacity = `${Math.max(0, 1 - progress).toFixed(3)}`;
+      }
+    }
+
+    function addSplat(x, y, z, sx, sy, sz, rotY, colorHex, kind, incidentEnergy = 0.75) {
+      const clampedEnergy = Math.max(0.05, Math.min(1.0, incidentEnergy));
+      if (kind !== 'dyn') {
+        const key = `${kind}:${Math.round(x * 2)}:${Math.round(y * 2)}:${Math.round(z * 2)}`;
+        if (splatCells.has(key)) {
+          for (let i = splats.length - 1; i >= 0; i--) {
+            const s = splats[i];
+            if (s.cellKey === key) {
+              s.incidentEnergy = Math.max(s.incidentEnergy, clampedEnergy);
+              s.age = 0;
+              break;
+            }
+          }
+          return;
+        }
+        splatCells.add(key);
+      }
+      if (splats.length >= MAX_SPLATS) {
+        const dynIdx = splats.findIndex(s => s.kind === 'dyn');
+        const removed = splats.splice(dynIdx >= 0 ? dynIdx : 0, 1)[0];
+        if (removed && removed.cellKey) splatCells.delete(removed.cellKey);
+      }
+      const cellKey = kind !== 'dyn' ? `${kind}:${Math.round(x * 2)}:${Math.round(y * 2)}:${Math.round(z * 2)}` : null;
+      splats.push({
+        x, y, z, sx, sy, sz, rotY,
+        baseColor: new THREE.Color(colorHex),
+        color: new THREE.Color(colorHex),
+        kind,
+        cellKey,
+        incidentEnergy: clampedEnergy,
+        age: 0,
+        ttl: kind === 'dyn' ? 5.0 : 9999
+      });
+    }
+
+    function updateSplatMesh(dt) {
+      for (let i = splats.length - 1; i >= 0; i--) {
+        splats[i].age += dt;
+        if (splats[i].kind === 'dyn') {
+          splats[i].ttl -= dt;
+          if (splats[i].ttl <= 0) splats.splice(i, 1);
+        }
+      }
+      const flatBlend = STATE.splatFlatness;
+      const sizeMul = STATE.splatSizeScale;
+      const yScaleFactor = Math.max(0.04, 1.0 - flatBlend * 0.94);
+      const xyExpandFactor = 1.0 + flatBlend * 0.45;
+      const fadeWeight = STATE.incidentEnergyFade;
+      const FADE_TO_WHITE_SEC = 5.0;
+
+      for (let i = 0; i < MAX_SPLATS; i++) {
+        if (i < splats.length) {
+          const s = splats[i];
+          if (s.y > STATE.sliceElevation) {
+            dummy.scale.set(0, 0, 0);
+            dummy.updateMatrix();
+            splatMesh.setMatrixAt(i, dummy.matrix);
+            continue;
+          }
+          const energyBoost = 0.45 + 0.55 * s.incidentEnergy;
+          s.color.copy(s.baseColor).multiplyScalar(energyBoost);
+          const fadeProgress = Math.min(1.0, s.age / FADE_TO_WHITE_SEC) * fadeWeight;
+          s.color.lerp(WHITE_COLOR, fadeProgress);
+
+          dummy.position.set(s.x, s.y, s.z);
+          dummy.rotation.set(0, s.rotY, 0);
+          dummy.scale.set(
+            s.sx * sizeMul * xyExpandFactor,
+            s.sy * sizeMul * yScaleFactor,
+            s.sz * sizeMul * xyExpandFactor
+          );
+          dummy.updateMatrix();
+          splatMesh.setMatrixAt(i, dummy.matrix);
+          splatMesh.setColorAt(i, s.color);
+        } else {
+          dummy.scale.set(0, 0, 0);
+          dummy.updateMatrix();
+          splatMesh.setMatrixAt(i, dummy.matrix);
+        }
+      }
+      splatMesh.instanceMatrix.needsUpdate = true;
+      if (splatMesh.instanceColor) splatMesh.instanceColor.needsUpdate = true;
+      if (!updateSplatMesh._plyTimer) updateSplatMesh._plyTimer = 0;
+      updateSplatMesh._plyTimer += dt;
+      if (updateSplatMesh._plyTimer >= 0.35) {
+        updateSplatMesh._plyTimer = 0;
+        refreshPlySummaryTable();
+      }
+    }
+
+    function buildPlyPointRecords() {
+      const records = [];
+      const hStep = Math.max(0.5, STATE.plyHorizResDeg);
+      const vStep = Math.max(0.5, STATE.plyVertResDeg);
+      const resWeight = Math.min(2.0, Math.max(0.25, (1.0 / hStep) * (1.0 / vStep)));
+      const reflFactor = Math.max(0.05, 1.0 - STATE.wallAlpha);
+      const gain = STATE.plyIntensityGain;
+
+      const baseIntensityForKind = (kind, yVal) => {
+        const elevAtten = Math.max(0.25, 1.0 - Math.max(0, yVal) / (WORLD.height * 1.4));
+        if (kind === 'glass') return Math.min(1.0, 0.94 * reflFactor * gain);
+        if (kind === 'nlos')  return Math.min(1.0, 0.58 * reflFactor * (1.0 + STATE.wallScatter * 0.35) * gain);
+        if (kind === 'dyn')   return Math.min(1.0, 0.86 * elevAtten * gain);
+        return Math.min(1.0, 0.78 * reflFactor * elevAtten * gain);
+      };
+
+      const seenBuckets = new Set();
+      for (const s of splats) {
+        if (s.y > STATE.sliceElevation) continue;
+        const dx = s.x - rover.pos.x;
+        const dy = s.y - 0.5;
+        const dz = s.z - rover.pos.z;
+        const range = Math.max(0.5, Math.hypot(dx, dy, dz));
+        const azDeg = THREE.MathUtils.radToDeg(Math.atan2(dz, dx));
+        const elDeg = THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, Math.min(1, dy / range))));
+
+        const qAz = Math.round(azDeg / hStep);
+        const qEl = Math.round(elDeg / vStep);
+        const qR  = Math.round(range / 0.25);
+        const bucket = `${s.kind}:${qAz}:${qEl}:${qR}`;
+        if (seenBuckets.has(bucket)) continue;
+        seenBuckets.add(bucket);
+
+        const nx = Math.cos(s.rotY);
+        const nz = Math.sin(s.rotY);
+        const rawI = baseIntensityForKind(s.kind, s.y) * (0.5 + 0.5 * (s.incidentEnergy ?? 0.75)) * Math.min(1.35, Math.max(0.4, 0.75 + 0.25 * resWeight));
+        const intensity = Math.max(0, Math.min(1, rawI));
+
+        records.push({
+          kind: s.kind,
+          x: s.x, y: s.y, z: s.z,
+          nx, ny: 0, nz,
+          r: Math.round(s.color.r * 255),
+          g: Math.round(s.color.g * 255),
+          b: Math.round(s.color.b * 255),
+          intensity,
+        });
+      }
+
+      if (STATE.showVoxels && vEnergy && vEnergy.length > 0) {
+        const stride = vCols * vRows;
+        const vs = STATE.voxelSize;
+        for (let i = 0; i < vTotal; i++) {
+          const e = vEnergy[i];
+          if (e <= 0.18) continue;
+          const vy = Math.floor(i / stride);
+          const rem = i % stride;
+          const vz = Math.floor(rem / vCols);
+          const vx = rem % vCols;
+          const wx = -WORLD.width / 2 + (vx + 0.5) * vs;
+          const wy = (vy + 0.5) * vs;
+          const wz = -WORLD.depth / 2 + (vz + 0.5) * vs;
+          if (wy > STATE.sliceElevation) continue;
+
+          const mag = Math.hypot(vDirX[i], vDirZ[i]) || 1;
+          const dnx = vDirX[i] / mag;
+          const dnz = vDirZ[i] / mag;
+          const intensity = Math.max(0, Math.min(1, e * gain));
+          records.push({
+            kind: 'static',
+            x: wx, y: wy, z: wz,
+            nx: dnx, ny: 0, nz: dnz,
+            r: 56, g: 189, b: 248,
+            intensity,
+          });
+        }
+      }
+
+      return records;
+    }
+
+    function refreshPlySummaryTable() {
+      const tbody = document.getElementById('ply-summary-tbody');
+      const countBadge = document.getElementById('m-ply-pts');
+      if (!tbody || !countBadge) return;
+
+      const pts = buildPlyPointRecords();
+      countBadge.textContent = `${pts.length} pts`;
+
+      const groups = [
+        { key: 'static', label: 'Wall/Static', cls: 'text-slate-300' },
+        { key: 'glass',  label: 'Glass',       cls: 'text-cyan-300' },
+        { key: 'nlos',   label: 'NLOS',        cls: 'text-purple-300' },
+        { key: 'dyn',    label: '4D Dyn',      cls: 'text-amber-300' },
+      ];
+
+      tbody.innerHTML = groups.map(g => {
+        const items = pts.filter(p => p.kind === g.key);
+        const n = items.length;
+        let sumI = 0, maxI = 0;
+        for (const it of items) {
+          sumI += it.intensity;
+          if (it.intensity > maxI) maxI = it.intensity;
+        }
+        const avgI = n > 0 ? (sumI / n).toFixed(2) : '0.00';
+        const maxStr = n > 0 ? maxI.toFixed(2) : '0.00';
+        return `<tr>
+          <td class="py-1 px-2 ${g.cls}">${g.label}</td>
+          <td class="py-1 px-1.5 text-right">${n}</td>
+          <td class="py-1 px-1.5 text-right">${avgI}</td>
+          <td class="py-1 px-2 text-right">${maxStr}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function exportPointCloudPLY() {
+      const statusEl = document.getElementById('ply-status');
+      try {
+        const pts = buildPlyPointRecords();
+        const header = [
+          'ply',
+          'format ascii 1.0',
+          `comment CCET-GFB v8 3D Visuo-Acoustic Survey | horiz_res_deg=${STATE.plyHorizResDeg.toFixed(2)} | vert_res_deg=${STATE.plyVertResDeg.toFixed(2)} | intensity_gain=${STATE.plyIntensityGain.toFixed(2)}`,
+          `element vertex ${pts.length}`,
+          'property float x',
+          'property float y',
+          'property float z',
+          'property float nx',
+          'property float ny',
+          'property float nz',
+          'property uchar red',
+          'property uchar green',
+          'property uchar blue',
+          'property float intensity',
+          'end_header'
+        ];
+
+        const body = pts.map(p =>
+          `${p.x.toFixed(4)} ${p.y.toFixed(4)} ${p.z.toFixed(4)} ${p.nx.toFixed(4)} ${p.ny.toFixed(4)} ${p.nz.toFixed(4)} ${p.r} ${p.g} ${p.b} ${p.intensity.toFixed(4)}`
+        );
+
+        const blob = new Blob([header.concat(body).join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ccet_gfb_v8_h${STATE.plyHorizResDeg}deg_v${STATE.plyVertResDeg}deg.ply`;
+        a.click();
+        URL.revokeObjectURL(url);
+        if (statusEl) {
+          statusEl.textContent = `Exported ${pts.length} pts (Δθ=${STATE.plyHorizResDeg}°, Δφ=${STATE.plyVertResDeg}°).`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `PLY export error: ${err.message}`;
+      }
+    }
+
+    const gfbGroup = new THREE.Group();
+    scene.add(gfbGroup);
+    const discoveredSegments = new Map();
+    let latestCcetDeltaR = 0;
+    let latestTrGainDb = 0;
+
+    const rayVisGroup = new THREE.Group();
+    scene.add(rayVisGroup);
+    const rayLinePool = [];
+    const MAX_VIS_RAYS = 96;
+    const MAX_RAY_VERTS = 140;
+    for (let i = 0; i < MAX_VIS_RAYS; i++) {
+      const posBuf = new Float32Array(MAX_RAY_VERTS * 3);
+      const geo = new THREE.BufferGeometry();
+      const attr = new THREE.BufferAttribute(posBuf, 3);
+      attr.setUsage(THREE.DynamicDrawUsage);
+      geo.setAttribute('position', attr);
+      geo.setDrawRange(0, 0);
+      const mat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 });
+      const line = new THREE.Line(geo, mat);
+      line.visible = false;
+      line.frustumCulled = false;
+      rayVisGroup.add(line);
+      rayLinePool.push(line);
+    }
+
+    function iso9613AirAbsorptionDbPerM(freqKhz, rhPct, tempC) {
+      const f = Math.max(0.5, freqKhz);
+      const rh = Math.max(5, Math.min(100, rhPct));
+      const tempFactor = 1.0 + (tempC - 20.0) * 0.008;
+      const humFactor = 0.68 + 0.55 * Math.exp(-Math.pow((rh - 22.0) / 28.0, 2));
+      return (0.0115 * Math.pow(f, 1.32) * humFactor * tempFactor);
+    }
+
+    function localMediumState(wx, wz, c0) {
+      let localTemp = STATE.ambientTempC;
+      let gradCx = 0, gradCz = 0;
+      if (STATE.tomography && STATE.plumeDeltaT > 0) {
+        const dx = wx - PLUME.x;
+        const dz = wz - PLUME.z;
+        const r2 = dx * dx + dz * dz;
+        const sigma2 = (PLUME.radius * 0.72) ** 2;
+        const gauss = Math.exp(-r2 / sigma2);
+        const dT = STATE.plumeDeltaT * gauss;
+        localTemp += dT;
+        const cLocal = 331.3 * Math.sqrt(1 + localTemp / 273.15);
+        const dc_dT = 331.3 / (2 * 273.15 * Math.sqrt(1 + localTemp / 273.15));
+        const dT_dr2 = -dT / sigma2;
+        gradCx = dc_dT * dT_dr2 * 2 * dx;
+        gradCz = dc_dT * dT_dr2 * 2 * dz;
+        return { c: cLocal, gradCx, gradCz, temp: localTemp };
+      }
+      return { c: c0, gradCx: 0, gradCz: 0, temp: localTemp };
+    }
+
+    function computePlumeChordLength(x1, z1, x2, z2) {
+      if (!STATE.tomography || STATE.plumeDeltaT <= 0) return 0;
+      const vx = x2 - x1, vz = z2 - z1;
+      const segLen = Math.hypot(vx, vz);
+      if (segLen < 1e-4) return 0;
+      const steps = 16;
+      let inside = 0;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = x1 + vx * t, pz = z1 + vz * t;
+        if (Math.hypot(px - PLUME.x, pz - PLUME.z) <= PLUME.radius) inside++;
+      }
+      return (inside / (steps + 1)) * segLen;
+    }
+
+    function registerVectorSegment(id, x1, y1, z1, x2, y2, z2, matKey, isNlos) {
+      if (!discoveredSegments.has(id)) {
+        const mInfo = MATERIALS[matKey] || MATERIALS.concrete;
+        discoveredSegments.set(id, {
+          id, x1, y1, z1, x2, y2, z2, matKey,
+          layer: isNlos ? 'NLOS_INFERRED' : mInfo.layer,
+          color: isNlos ? '#c084fc' : mInfo.hex,
+          len: Math.hypot(x2 - x1, z2 - z1),
+        });
+      }
+    }
+
+    function rebuildGFBVectorGeometry() {
+      while (gfbGroup.children.length) {
+        const obj = gfbGroup.children[0];
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+        gfbGroup.remove(obj);
+      }
+      gfbGroup.visible = STATE.gfbContours;
+      if (!STATE.gfbContours) return;
+
+      const interval = STATE.contourInterval;
+      for (let zElev = interval; zElev <= 3.6; zElev += interval) {
+        const isIndex = Math.abs((zElev / interval) % 4) < 1e-3;
+        const contourMat = new THREE.LineBasicMaterial({
+          color: isIndex ? 0x38bdf8 : 0x0284c7,
+          transparent: true,
+          opacity: isIndex ? 0.55 : 0.25,
+        });
+
+        const ringPts = [];
+        const baseRad = PLUME.radius * (0.45 + 0.18 * (zElev / interval));
+        for (let a = 0; a <= 36; a++) {
+          const th = (a / 36) * Math.PI * 2;
+          const rMod = baseRad + (STATE.tomography ? 0.14 * STATE.plumeDeltaT * Math.sin(th * 3 + zElev) : 0);
+          ringPts.push(new THREE.Vector3(PLUME.x + Math.cos(th) * rMod, zElev * 0.28, PLUME.z + Math.sin(th) * rMod));
+        }
+        gfbGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), contourMat));
+
+        for (const seg of discoveredSegments.values()) {
+          if (zElev <= 3.5) {
+            const pts = [
+              new THREE.Vector3(seg.x1, zElev, seg.z1),
+              new THREE.Vector3(seg.x2, zElev, seg.z2),
+            ];
+            gfbGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), contourMat));
+          }
+        }
+      }
+
+      for (const seg of discoveredSegments.values()) {
+        const bMat = new THREE.LineBasicMaterial({
+          color: seg.layer === 'BREAKLINE_GLASS' ? 0x22d3ee : (seg.layer === 'NLOS_INFERRED' ? 0xc084fc : 0xfbbf24),
+        });
+        const basePts = [new THREE.Vector3(seg.x1, 0.05, seg.z1), new THREE.Vector3(seg.x2, 0.05, seg.z2)];
+        const topPts  = [new THREE.Vector3(seg.x1, seg.y1, seg.z1), new THREE.Vector3(seg.x2, seg.y2, seg.z2)];
+        gfbGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(basePts), bMat));
+        gfbGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(topPts), bMat));
+      }
+
+      const listEl = document.getElementById('vector-list');
+      document.getElementById('m-vec-count').textContent = `${discoveredSegments.size} segs`;
+      const items = Array.from(discoveredSegments.values()).slice(-8).reverse();
+      listEl.innerHTML = items.map(s =>
+        `<div class="flex items-center justify-between bg-slate-900/70 px-2 py-1 rounded border border-slate-800/70">
+          <span style="color:${s.color}">${s.layer}</span>
+          <span>${s.len.toFixed(1)} m</span>
+        </div>`
+      ).join('');
+    }
+
+    function exportDetectedDXF() {
+      const lines = ['0', 'SECTION', '2', 'ENTITIES'];
+      const emitPolyline3D = (pts, layer) => {
+        if (pts.length < 2) return;
+        lines.push('0', 'POLYLINE', '8', layer, '66', '1', '70', '8');
+        for (const p of pts) {
+          lines.push(
+            '0', 'VERTEX', '8', layer, '70', '32',
+            '10', p.x.toFixed(4), '20', p.z.toFixed(4), '30', p.y.toFixed(4)
+          );
+        }
+        lines.push('0', 'SEQEND', '8', layer);
+      };
+
+      for (const seg of discoveredSegments.values()) {
+        emitPolyline3D([new THREE.Vector3(seg.x1, 0.0, seg.z1), new THREE.Vector3(seg.x2, 0.0, seg.z2)], seg.layer);
+        emitPolyline3D([new THREE.Vector3(seg.x1, seg.y1, seg.z1), new THREE.Vector3(seg.x2, seg.y2, seg.z2)], seg.layer);
+      }
+
+      const interval = STATE.contourInterval;
+      for (let zElev = interval; zElev <= 2.5; zElev += interval) {
+        const isIndex = Math.abs((zElev / interval) % 4) < 1e-3;
+        const layer = isIndex ? 'RT_CONTOURS_INDEX' : 'RT_CONTOURS_MINOR';
+        const pts = [];
+        for (let a = 0; a <= 36; a++) {
+          const th = (a / 36) * Math.PI * 2;
+          pts.push(new THREE.Vector3(PLUME.x + Math.cos(th) * PLUME.radius, zElev * 0.25, PLUME.z + Math.sin(th) * PLUME.radius));
+        }
+        emitPolyline3D(pts, layer);
+      }
+
+      lines.push('0', 'ENDSEC', '0', 'EOF');
+      const blob = new Blob([lines.join('\n')], { type: 'application/dxf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ccet_gfb_v8_vector_survey.dxf';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function intersectSegment(ox, oz, dx, dz, maxDist, seg) {
+      const sx = seg.x2 - seg.x1, sz = seg.z2 - seg.z1;
+      const denom = dx * sz - dz * sx;
+      if (Math.abs(denom) < 1e-6) return null;
+      const qpx = seg.x1 - ox, qpz = seg.z1 - oz;
+      const t = (qpx * sz - qpz * sx) / denom;
+      const u = (qpx * dz - qpz * dx) / denom;
+      if (t > 1e-4 && t <= maxDist && u >= 0 && u <= 1) {
+        const len = Math.hypot(sx, sz);
+        let nx = -sz / len, nz = sx / len;
+        if (nx * dx + nz * dz > 0) { nx = -nx; nz = -nz; }
+        return { t, x: ox + dx * t, z: oz + dz * t, nx, nz, mat: seg.mat, seg };
+      }
+      return null;
+    }
+
+    function traceCoupledRay(ox, oz, initDx, initDz, maxDist, checkHumans, c0, initialIntensity = 1.0, depositAlongPath = true) {
+      const ds = 0.30;
+      let cx = ox, cz = oz;
+      let ux = initDx, uz = initDz;
+      let arcDist = 0;
+      let tofSec = 0;
+      let intensity = initialIntensity;
+      let cumTau = 1.0;
+      let behindWall = false;
+      const pathPts = [new THREE.Vector3(ox, 0.55, oz)];
+      const visitedWalls = new Set();
+
+      while (arcDist < maxDist && intensity > 0.015) {
+        const stepLen = Math.min(ds, maxDist - arcDist);
+        const med = localMediumState(cx, cz, c0);
+
+        if (STATE.thermalRefraction && STATE.tomography && STATE.plumeDeltaT > 0) {
+          const gDotU = med.gradCx * ux + med.gradCz * uz;
+          const perpX = med.gradCx - gDotU * ux;
+          const perpZ = med.gradCz - gDotU * uz;
+          const bendGain = 2.4 / Math.max(250, med.c);
+          ux -= perpX * bendGain * stepLen;
+          uz -= perpZ * bendGain * stepLen;
+          const uNorm = Math.hypot(ux, uz) || 1;
+          ux /= uNorm;
+          uz /= uNorm;
+        }
+
+        if (checkHumans) {
+          for (const h of humans) {
+            const fx = cx - h.pos.x, fz = cz - h.pos.z;
+            const b = 2 * (fx * ux + fz * uz);
+            const c = fx * fx + fz * fz - h.radius * h.radius;
+            const disc = b * b - 4 * c;
+            if (disc >= 0) {
+              const tHit = (-b - Math.sqrt(disc)) / 2;
+              if (tHit >= 0 && tHit <= stepLen) {
+                const hx = cx + ux * tHit;
+                const hz = cz + uz * tHit;
+                const segTof = tHit / med.c;
+                const totDist = arcDist + tHit;
+                const totTof = tofSec + segTof;
+                pathPts.push(new THREE.Vector3(hx, 0.75, hz));
+                const vx = Math.cos(h.dir) * STATE.walkSpeed;
+                const vz = Math.sin(h.dir) * STATE.walkSpeed;
+                const vRadial = -(vx * ux + vz * uz);
+                return {
+                  t: totDist,
+                  tof: totTof,
+                  x: hx, z: hz,
+                  dx: ux, dz: uz,
+                  nx: -ux, nz: -uz,
+                  mat: 'human',
+                  vRadial,
+                  intensity,
+                  tau: cumTau,
+                  behindWall,
+                  pathPts
+                };
+              }
+            }
+          }
+        }
+
+        let nearestWall = null;
+        for (const seg of WALL_SEGMENTS) {
+          if (visitedWalls.has(seg.id)) continue;
+          const wh = intersectSegment(cx, cz, ux, uz, stepLen, seg);
+          if (wh && (!nearestWall || wh.t < nearestWall.t)) {
+            nearestWall = wh;
+          }
+        }
+
+        if (nearestWall) {
+          const segTof = nearestWall.t / med.c;
+          const totDist = arcDist + nearestWall.t;
+          const totTof = tofSec + segTof;
+          pathPts.push(new THREE.Vector3(nearestWall.x, 0.55, nearestWall.z));
+
+          const mInfo = MATERIALS[nearestWall.mat] || MATERIALS.concrete;
+          const alphaEff = Math.min(0.96, Math.max(0.02, 0.55 * STATE.wallAlpha + 0.45 * (1 - mInfo.rho)));
+          const tauLF = STATE.thruWallLowFreq ? mInfo.tauLF * (1 - alphaEff * 0.4) : 0.0;
+          const reflTotal = Math.max(0, 1.0 - alphaEff - tauLF);
+
+          if (STATE.thruWallLowFreq && tauLF > 0.12 && intensity * tauLF > 0.045 && !behindWall) {
+            visitedWalls.add(nearestWall.seg.id);
+            cumTau *= tauLF;
+            intensity *= tauLF;
+            behindWall = true;
+            cx = nearestWall.x + ux * 0.04;
+            cz = nearestWall.z + uz * 0.04;
+            arcDist = totDist + 0.04;
+            tofSec = totTof + 0.04 / med.c;
+            continue;
+          }
+
+          return {
+            t: totDist,
+            tof: totTof,
+            x: nearestWall.x,
+            z: nearestWall.z,
+            dx: ux,
+            dz: uz,
+            nx: nearestWall.nx,
+            nz: nearestWall.nz,
+            mat: nearestWall.mat,
+            seg: nearestWall.seg,
+            intensity,
+            alphaEff,
+            tauLF,
+            reflTotal,
+            tau: cumTau,
+            behindWall,
+            pathPts
+          };
+        }
+
+        const alphaAir = iso9613AirAbsorptionDbPerM(STATE.freqKhz, STATE.rhPct, med.temp);
+        const absLinear = Math.pow(10, -(alphaAir * stepLen) / 10);
+        const prevR = Math.max(0.6, arcDist);
+        const nextR = prevR + stepLen;
+        const spreadLinear = Math.pow(prevR / nextR, 1.15);
+        intensity *= absLinear * spreadLinear;
+
+        cx += ux * stepLen;
+        cz += uz * stepLen;
+        arcDist += stepLen;
+        tofSec += stepLen / med.c;
+
+        if (Math.floor(arcDist / 0.9) !== Math.floor((arcDist - stepLen) / 0.9)) {
+          pathPts.push(new THREE.Vector3(cx, 0.55, cz));
+          if (depositAlongPath) {
+            depositVoxel(new THREE.Vector3(cx, 0.9, cz), 0.16 * intensity, ux, uz);
+          }
+        }
+      }
+
+      return {
+        t: arcDist,
+        tof: tofSec,
+        x: cx,
+        z: cz,
+        dx: ux,
+        dz: uz,
+        nx: -ux,
+        nz: -uz,
+        mat: null,
+        intensity,
+        tau: cumTau,
+        behindWall,
+        pathPts
+      };
+    }
+
+    const ascopeCanvas = document.getElementById('ascope-canvas');
+    const actx = ascopeCanvas.getContext('2d');
+    const splCanvas = document.getElementById('spl-heatmap-canvas');
+    const sctx = splCanvas.getContext('2d');
+    let latestEchoes = [];
+    let maxDopplerHz = 0;
+
+    function computePhysics() {
+      const T = STATE.ambientTempC;
+      const c0 = 331.3 * Math.sqrt(1 + T / 273.15);
+      const R = STATE.maxRange;
+      const alphaDbM = iso9613AirAbsorptionDbPerM(STATE.freqKhz, STATE.rhPct, T);
+      const tlSp = 20 * Math.log10(2 * R);
+      const tlAbs = alphaDbM * (2 * R);
+      const gPc = 10 * Math.log10(STATE.bwKhz * 1000 * 0.015);
+      const gBf = 10 * Math.log10(16);
+      const snrOut = 115 - tlSp - tlAbs - 10 - 45 + gPc + gBf;
+
+      const volume = WORLD.width * WORLD.height * WORLD.depth;
+      const surfaceArea = 2 * (WORLD.width * WORLD.height + WORLD.depth * WORLD.height + WORLD.width * WORLD.depth);
+      const alphaBar = Math.min(0.95, Math.max(0.02, STATE.wallAlpha));
+      const rt60 = (0.161 * volume) / Math.max(1, -surfaceArea * Math.log(1 - alphaBar));
+
+      document.getElementById('m-snr').textContent = `${snrOut >= 0 ? '+' : ''}${snrOut.toFixed(1)} dB`;
+      document.getElementById('m-rt60').textContent = `${rt60.toFixed(2)} s`;
+      document.getElementById('m-trgain').textContent = `+${latestTrGainDb.toFixed(1)} dB`;
+      document.getElementById('m-ccet').textContent = `ΔRc:${latestCcetDeltaR >= 0 ? '+' : ''}${latestCcetDeltaR.toFixed(2)}m`;
+      document.getElementById('m-doppler').textContent = `Δfd: ${maxDopplerHz >= 0 ? '+' : ''}${maxDopplerHz.toFixed(0)} Hz`;
+      document.getElementById('m-clear').textContent = `${rover.minClearance.toFixed(2)} m`;
+      document.getElementById('m-hits').textContent = `${rover.collisionHits}`;
+      const contactEl = document.getElementById('m-contact');
+      if (rover.contactFlashTimer > 0) {
+        contactEl.textContent = `CONTACT: ${rover.lastContactLabel}`;
+        contactEl.className = 'text-rose-400 font-semibold';
+      } else {
+        contactEl.textContent = `CONTACT: NONE`;
+        contactEl.className = 'text-emerald-400';
+      }
+
+      return { c0 };
+    }
+
+    function drawAScope() {
+      const w = ascopeCanvas.width, h = ascopeCanvas.height;
+      actx.fillStyle = '#020617';
+      actx.fillRect(0, 0, w, h);
+      actx.strokeStyle = 'rgba(51,65,85,0.4)';
+      actx.lineWidth = 1;
+      for (let x = 0; x <= w; x += w / 3) {
+        actx.beginPath(); actx.moveTo(x, 0); actx.lineTo(x, h); actx.stroke();
+      }
+      actx.strokeStyle = 'rgba(56,189,248,0.45)';
+      actx.beginPath();
+      for (let x = 0; x < w; x += 2) {
+        const y = h - 10 - Math.random() * 5;
+        if (x === 0) actx.moveTo(x, y); else actx.lineTo(x, y);
+      }
+      actx.stroke();
+      for (const e of latestEchoes) {
+        const px = Math.min(w - 4, Math.max(4, (e.dist / 30.48) * w));
+        const amp = Math.min(h - 14, e.strength * (h - 16));
+        actx.strokeStyle = e.color;
+        actx.lineWidth = e.isBistatic ? 2.5 : (e.isDiffuse ? 1.3 : 2.0);
+        actx.beginPath();
+        actx.moveTo(px - 3.5, h - 10);
+        actx.lineTo(px, h - 10 - amp);
+        actx.lineTo(px + 3.5, h - 10);
+        actx.stroke();
+      }
+    }
+
+    function drawSplHeatmap() {
+      const card = document.getElementById('spl-heatmap-card');
+      card.classList.toggle('hidden', !STATE.showSplHud);
+      if (!STATE.showSplHud) return;
+      const w = splCanvas.width, h = splCanvas.height;
+      sctx.fillStyle = '#020617';
+      sctx.fillRect(0, 0, w, h);
+
+      const cols = 32, rows = 14;
+      const cw = w / cols, ch = h / rows;
+      let peakDb = 42.0;
+      const airAtten = iso9613AirAbsorptionDbPerM(STATE.freqKhz, STATE.rhPct, STATE.ambientTempC);
+
+      for (let r = 0; r < rows; r++) {
+        const wz = -10 + ((r + 0.5) / rows) * 20;
+        for (let c = 0; c < cols; c++) {
+          const wx = -16 + ((c + 0.5) / cols) * 32;
+          const dRover = Math.hypot(wx - rover.pos.x, wz - rover.pos.z);
+          const dPlume = STATE.tomography ? Math.hypot(wx - PLUME.x, wz - PLUME.z) : 99;
+          const dFocal = STATE.timeReversal ? Math.hypot(wx - STATE.focalX, wz - STATE.focalZ) : 99;
+
+          const directDrop = 14 * Math.log10(Math.max(1.0, dRover)) + airAtten * dRover;
+          const reverbFloor = 56 * (1 - STATE.wallAlpha * 0.72);
+          let spl = Math.max(reverbFloor, 92 - directDrop);
+          if (dPlume < PLUME.radius) spl += STATE.plumeDeltaT * 1.1 * (1 - dPlume / PLUME.radius);
+          if (dFocal < 2.2) spl += (14 + latestTrGainDb) * (1 - dFocal / 2.2);
+
+          if (spl > peakDb) peakDb = spl;
+          const norm = Math.max(0, Math.min(1, (spl - 42) / 48));
+          const hue = (1 - norm) * 0.62;
+          sctx.fillStyle = `hsla(${Math.round(hue * 360)}, 88%, 52%, 0.78)`;
+          sctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+        }
+      }
+      document.getElementById('m-spl-peak').textContent = `Peak: ${peakDb.toFixed(1)} dB`;
+    }
+
+    function rebuildThruWallOverlays() {
+      while (thruWallGroup.children.length) {
+        const ch = thruWallGroup.children[0];
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+        thruWallGroup.remove(ch);
+      }
+      thruWallGroup.visible = STATE.thruWallLowFreq;
+      if (!STATE.thruWallLowFreq) return;
+
+      for (const seg of WALL_SEGMENTS) {
+        if (seg.mat === 'concrete' && seg.id.startsWith('W_')) continue;
+        const mInfo = MATERIALS[seg.mat] || MATERIALS.concrete;
+        const mx = (seg.x1 + seg.x2) / 2;
+        const mz = (seg.z1 + seg.z2) / 2;
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.45, 0.62, 24),
+          new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.12 + mInfo.tauLF * 0.28,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(mx, 0.85, mz);
+        thruWallGroup.add(ring);
+      }
+    }
+    rebuildThruWallOverlays();
+
+    function stepScan(c0) {
+      latestEchoes = [];
+      maxDopplerHz = 0;
+      let peakDeltaR = 0;
+      const prevSegCount = discoveredSegments.size;
+      let rayVisIdx = 0;
+
+      const emitVisRay = (pts, hexColor, opacity = 0.28) => {
+        if (!STATE.showRayPaths || rayVisIdx >= MAX_VIS_RAYS || !pts || pts.length < 2) return;
+        const line = rayLinePool[rayVisIdx++];
+        const attr = line.geometry.getAttribute('position');
+        const arr = attr.array;
+        const count = Math.min(pts.length, MAX_RAY_VERTS);
+        for (let i = 0; i < count; i++) {
+          const p = pts[i];
+          arr[i * 3] = p.x;
+          arr[i * 3 + 1] = p.y;
+          arr[i * 3 + 2] = p.z;
+        }
+        attr.needsUpdate = true;
+        line.geometry.setDrawRange(0, count);
+        line.material.color.setHex(hexColor);
+        line.material.opacity = opacity;
+        line.visible = true;
+      };
+
+      let rays = 11;
+      let halfRad = THREE.MathUtils.degToRad(STATE.coneHalfAngleDeg);
+      if (STATE.sensorMode === 'omni') {
+        rays = 24;
+        halfRad = Math.PI;
+      } else if (STATE.sensorMode === 'doppler') {
+        rays = 15;
+        halfRad = THREE.MathUtils.degToRad(38);
+      }
+
+      latestTrGainDb = STATE.timeReversal ? 20 * Math.log10(1 + 0.65 * Math.sqrt(rays)) : 0;
+      const trLinearGain = STATE.timeReversal ? Math.pow(10, latestTrGainDb / 20) : 1.0;
+      const bistaticPts = [];
+
+      for (let r = 0; r < rays; r++) {
+        let az = STATE.sensorMode === 'omni'
+          ? rover.yaw + (r / rays) * Math.PI * 2
+          : rover.yaw + ((r / (rays - 1)) - 0.5) * 2 * halfRad;
+
+        if (STATE.timeReversal) {
+          const toFocalYaw = Math.atan2(-(STATE.focalZ - rover.pos.z), STATE.focalX - rover.pos.x);
+          az = toFocalYaw + ((r / (rays - 1)) - 0.5) * THREE.MathUtils.degToRad(10);
+        }
+
+        const initDx = Math.cos(az), initDz = -Math.sin(az);
+        const hit = traceCoupledRay(rover.pos.x, rover.pos.z, initDx, initDz, STATE.maxRange, true, c0, 1.0, true);
+        emitVisRay(hit.pathPts, hit.behindWall ? 0x38bdf8 : 0x0ea5e9, 0.24);
+
+        if (hit.mat) {
+          markShadowAlongRay(hit.x, hit.z, hit.dx, hit.dz, 0.2, Math.min(STATE.maxRange - hit.t, 6.0));
+        }
+
+        if (STATE.timeReversal) {
+          const focalPt = new THREE.Vector3(STATE.focalX, 1.0, STATE.focalZ);
+          depositVoxel(focalPt, 0.32, hit.dx, hit.dz);
+          addSplat(STATE.focalX, 1.0, STATE.focalZ, 0.32, 0.32, 0.32, 0, 0xfbbf24, 'dyn', 0.95);
+        }
+
+        if (!hit.mat) continue;
+
+        const geomDist = Math.hypot(hit.x - rover.pos.x, hit.z - rover.pos.z);
+        const tofRange = hit.tof * c0;
+        const rayDeltaR = geomDist - tofRange;
+        if (Math.abs(rayDeltaR) > Math.abs(peakDeltaR)) peakDeltaR = rayDeltaR;
+        const apparentDist = tofRange;
+
+        if (STATE.bistaticRelay) {
+          const dHitToRelay = Math.hypot(RELAY_NODE.x - hit.x, RELAY_NODE.z - hit.z);
+          const chord2 = computePlumeChordLength(hit.x, hit.z, RELAY_NODE.x, RELAY_NODE.z);
+          const cPlume = 331.3 * Math.sqrt(1 + (STATE.ambientTempC + STATE.plumeDeltaT) / 273.15);
+          const leg2Tof = ((dHitToRelay - chord2) / c0) + (chord2 / cPlume);
+          const bistaticRange = (hit.tof + leg2Tof) * c0;
+          if (bistaticRange <= STATE.maxRange * 1.2) {
+            const airAtten2 = Math.pow(10, -(iso9613AirAbsorptionDbPerM(STATE.freqKhz, STATE.rhPct, STATE.ambientTempC) * dHitToRelay) / 10);
+            const biStrength = Math.max(0.08, Math.min(0.95, hit.intensity * (hit.reflTotal ?? 0.65) * airAtten2));
+            latestEchoes.push({ dist: bistaticRange, strength: biStrength, color: '#2dd4bf', isBistatic: true });
+            depositVoxel(new THREE.Vector3(RELAY_NODE.x, RELAY_NODE.y, RELAY_NODE.z), 0.14 * biStrength, -hit.dx, -hit.dz);
+            if (bistaticPts.length < 12) {
+              bistaticPts.push(
+                new THREE.Vector3(rover.pos.x, 0.45, rover.pos.z),
+                new THREE.Vector3(hit.x, 0.65, hit.z),
+                new THREE.Vector3(RELAY_NODE.x, RELAY_NODE.y, RELAY_NODE.z)
+              );
+            }
+          }
+        }
+
+        const yH = 0.6 + (r % 3) * 0.75;
+
+        if (hit.mat === 'human') {
+          const df = (2 * hit.vRadial * STATE.freqKhz * 1000) / c0;
+          if (Math.abs(df) > Math.abs(maxDopplerHz)) maxDopplerHz = df;
+          const isDynamic = STATE.dopplerFilter && Math.abs(df) > 25;
+          const nearFocal = STATE.timeReversal && Math.hypot(hit.x - STATE.focalX, hit.z - STATE.focalZ) < 1.35;
+          const focusBoost = nearFocal ? Math.min(1.8, trLinearGain) : 1.0;
+          const incidentPersonEnergy = Math.max(0.12, Math.min(1.0, hit.intensity * focusBoost));
+          const personConf = Math.min(99, Math.max(25, (48 + Math.abs(df) * 0.12 + incidentPersonEnergy * 38)));
+          const lbl = hit.behindWall ? 'behind-wall' : (nearFocal ? 'focal-person' : 'person');
+          addSplat(hit.x, 1.0, hit.z, 0.28, 0.55, 0.28, 0, isDynamic ? 0xf59e0b : 0xef4444, isDynamic ? 'dyn' : 'static', incidentPersonEnergy);
+          emitDetectionLabel(lbl, personConf, new THREE.Vector3(hit.x, 1.65, hit.z), hit.behindWall ? '#38bdf8' : '#fbbf24');
+          latestEchoes.push({ dist: apparentDist, strength: Math.min(1.0, incidentPersonEnergy), color: '#f59e0b' });
+          continue;
+        }
+
+        if (hit.seg) {
+          registerVectorSegment(hit.seg.id, hit.seg.x1, hit.seg.h, hit.seg.z1, hit.seg.x2, hit.seg.h, hit.seg.z2, hit.seg.mat, false);
+        }
+
+        const matInfo = MATERIALS[hit.mat] || MATERIALS.concrete;
+        const reflTotal = hit.reflTotal ?? (1 - STATE.wallAlpha);
+        const echoStrength = Math.max(0.05, Math.min(1.0, hit.intensity * reflTotal));
+        const incidentWallEnergy = Math.max(0.10, Math.min(1.0, hit.intensity * (0.35 + 0.65 * reflTotal)));
+        const detName = hit.behindWall ? 'thru-wall' : (hit.mat === 'glass' ? 'glass' : (hit.mat === 'curtain' ? 'curtain' : 'wall'));
+        const detConf = Math.min(100, Math.max(20, (35 + echoStrength * 65)));
+        emitDetectionLabel(detName, detConf, new THREE.Vector3(hit.x, yH + 0.35, hit.z), matInfo.hex);
+        latestEchoes.push({ dist: apparentDist, strength: echoStrength, color: matInfo.hex });
+
+        const bias = STATE.motionComp ? 0 : (rover.speed * 0.17756) / 2;
+        const sx = STATE.flashMode ? 0.42 : 0.14;
+        const sy = STATE.flashMode ? 0.52 : 0.34;
+        const sz = STATE.flashMode ? 0.42 : 0.22;
+
+        const kind = hit.mat === 'glass' ? 'glass' : 'static';
+        const col = STATE.materialId ? matInfo.color : 0x94a3b8;
+        addSplat(hit.x + hit.dx * bias, yH, hit.z + hit.dz * bias, sx, sy, sz, Math.atan2(hit.nz, hit.nx), col, kind, incidentWallEnergy);
+
+        if (STATE.nlos && reflTotal > 0.08) {
+          const remRange = Math.max(0, STATE.maxRange - hit.t);
+          if (remRange > 1.0) {
+            const scatterRatio = STATE.wallScatter;
+            const specEnergy = hit.intensity * reflTotal * (1.0 - scatterRatio);
+            const diffEnergyTotal = hit.intensity * reflTotal * scatterRatio;
+
+            if (specEnergy > 0.04) {
+              const dot = hit.dx * hit.nx + hit.dz * hit.nz;
+              const rx = hit.dx - 2 * dot * hit.nx;
+              const rz = hit.dz - 2 * dot * hit.nz;
+              const bounce = traceCoupledRay(hit.x + hit.nx * 0.06, hit.z + hit.nz * 0.06, rx, rz, remRange, false, c0, specEnergy, true);
+              emitVisRay(bounce.pathPts, 0xa855f7, 0.22);
+              if (bounce.mat) {
+                const bRefl = bounce.reflTotal ?? 0.5;
+                const bounceAmp = Math.max(0.04, Math.min(0.95, bounce.intensity * bRefl));
+                if (bounceAmp > 0.05) {
+                  addSplat(bounce.x, 1.3, bounce.z, 0.34, 0.42, 0.34, 0, 0xa855f7, 'nlos', bounceAmp);
+                  latestEchoes.push({ dist: (hit.tof + bounce.tof) * c0, strength: bounceAmp, color: '#a855f7' });
+                  depositVoxel(new THREE.Vector3(bounce.x, 1.1, bounce.z), 0.24 * bounceAmp, bounce.dx, bounce.dz);
+                  if (bounce.seg) {
+                    registerVectorSegment(`NLOS_${bounce.seg.id}`, bounce.seg.x1, 2.2, bounce.seg.z1, bounce.seg.x2, 2.2, bounce.seg.z2, bounce.seg.mat, true);
+                  }
+                }
+              }
+            }
+
+            const nLobes = STATE.diffuseLobes;
+            if (diffEnergyTotal > 0.04 && nLobes > 0) {
+              const lobeEnergy = diffEnergyTotal / nLobes;
+              const normAngle = Math.atan2(hit.nz, hit.nx);
+              for (let l = 0; l < nLobes; l++) {
+                const u = nLobes === 1 ? 0 : ((l / (nLobes - 1)) - 0.5) * 2.0;
+                const spreadAng = normAngle + u * THREE.MathUtils.degToRad(62);
+                const ldx = Math.cos(spreadAng);
+                const ldz = Math.sin(spreadAng);
+                const diffHit = traceCoupledRay(hit.x + hit.nx * 0.06, hit.z + hit.nz * 0.06, ldx, ldz, remRange * 0.85, false, c0, lobeEnergy, true);
+                emitVisRay(diffHit.pathPts, 0xf59e0b, 0.14);
+                if (diffHit.mat) {
+                  const diffAmp = Math.max(0.03, Math.min(0.85, diffHit.intensity * (diffHit.reflTotal ?? 0.5)));
+                  if (diffAmp > 0.04) {
+                    latestEchoes.push({ dist: (hit.tof + diffHit.tof) * c0, strength: diffAmp, color: '#f59e0b', isDiffuse: true });
+                    depositVoxel(new THREE.Vector3(diffHit.x, 0.9, diffHit.z), 0.18 * diffAmp, diffHit.dx, diffHit.dz);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      for (let k = rayVisIdx; k < MAX_VIS_RAYS; k++) {
+        rayLinePool[k].visible = false;
+      }
+
+      bistaticLine.visible = STATE.bistaticRelay && bistaticPts.length >= 3;
+      if (bistaticLine.visible) {
+        bistaticLine.geometry.dispose();
+        bistaticLine.geometry = new THREE.BufferGeometry().setFromPoints(bistaticPts);
+      }
+
+      latestCcetDeltaR = peakDeltaR;
+      if (discoveredSegments.size !== prevSegCount) {
+        rebuildGFBVectorGeometry();
+      }
+    }
+
+    const clock = new THREE.Clock();
+    let scanTimer = 0;
+    let replanTimer = 0;
+    let collisionCooldown = 0;
+
+    function updateRoverNavigation(dt) {
+      const prevX = rover.pos.x, prevZ = rover.pos.z;
+
+      if (STATE.autoMode) {
+        replanTimer += dt;
+        if (rover.activePath.length === 0 || replanTimer >= 0.45) {
+          replanTimer = 0;
+          refreshPath();
+        }
+
+        const goal = getCurrentGoal();
+        if (rover.pos.distanceTo(new THREE.Vector3(goal.x, rover.pos.y, goal.z)) < 1.0) {
+          if (rover.customGoal) {
+            rover.customGoal = null;
+          } else {
+            rover.goalIdx = (rover.goalIdx + 1) % SURVEY_GOALS.length;
+          }
+          refreshPath();
+        }
+
+        while (rover.activePath.length > 1) {
+          const wp = rover.activePath[0];
+          const dWp = Math.hypot(wp.x - rover.pos.x, wp.z - rover.pos.z);
+          if (dWp < 0.75) {
+            rover.activePath.shift();
+          } else {
+            break;
+          }
+        }
+
+        const targetPt = rover.activePath.length > 0 ? rover.activePath[0] : goal;
+        const toX = targetPt.x - rover.pos.x;
+        const toZ = targetPt.z - rover.pos.z;
+        const distToPt = Math.hypot(toX, toZ) || 1;
+        let dirX = toX / distToPt;
+        let dirZ = toZ / distToPt;
+
+        if (STATE.plannerEnabled) {
+          const rep = computeRepulsiveAvoidance(rover.pos.x, rover.pos.z);
+          dirX += rep.rx;
+          dirZ += rep.rz;
+          const norm = Math.hypot(dirX, dirZ) || 1;
+          dirX /= norm;
+          dirZ /= norm;
+        }
+
+        const desiredYaw = Math.atan2(-dirZ, dirX);
+        let diff = desiredYaw - rover.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        rover.yaw += diff * Math.min(1, dt * 4.5);
+
+        const clearanceScale = Math.max(0.35, Math.min(1.0, rover.minClearance / 1.1));
+        const moveSpd = rover.speed * clearanceScale;
+        rover.pos.x += Math.cos(rover.yaw) * moveSpd * dt;
+        rover.pos.z -= Math.sin(rover.yaw) * moveSpd * dt;
+      } else {
+        const turnSpeed = 2.1;
+        if (keys['KeyQ'] || keys['KeyA']) rover.yaw += turnSpeed * dt;
+        if (keys['KeyE'] || keys['KeyD']) rover.yaw -= turnSpeed * dt;
+        let move = 0;
+        if (keys['KeyW']) move += 1;
+        if (keys['KeyS']) move -= 1;
+        rover.pos.x += Math.cos(rover.yaw) * move * rover.speed * dt;
+        rover.pos.z -= Math.sin(rover.yaw) * move * rover.speed * dt;
+      }
+
+      const hitMat = resolveCollisions(rover.pos, rover.radius, -1);
+      rover.vel.set((rover.pos.x - prevX) / Math.max(dt, 1e-4), 0, (rover.pos.z - prevZ) / Math.max(dt, 1e-4));
+      rover.minClearance = computeMinClearance(rover.pos.x, rover.pos.z);
+
+      if (collisionCooldown > 0) collisionCooldown -= dt;
+      if (rover.contactFlashTimer > 0) rover.contactFlashTimer -= dt;
+
+      if (hitMat) {
+        rover.lastContactLabel = hitMat.toUpperCase();
+        rover.contactFlashTimer = 0.6;
+        if (collisionCooldown <= 0) {
+          rover.collisionHits += 1;
+          collisionCooldown = 0.5;
+          if (STATE.autoMode) refreshPath();
+        }
+      }
+
+      if (rover.contactFlashTimer > 0) {
+        bumperMat.color.setHex(0xf43f5e);
+        bumperMat.opacity = 0.85;
+      } else if (rover.minClearance < 0.55) {
+        bumperMat.color.setHex(0xf59e0b);
+        bumperMat.opacity = 0.65;
+      } else {
+        bumperMat.color.setHex(0x10b981);
+        bumperMat.opacity = 0.28;
+      }
+
+      roverGroup.position.copy(rover.pos);
+      roverGroup.rotation.y = rover.yaw;
+    }
+
+    const gifState = {
+      recording: false,
+      encoder: null,
+      framesLeft: 0,
+      tickCounter: 0,
+      offCanvas: null,
+      offCtx: null,
+      workerBlobUrl: null,
+    };
+
+    async function getSameOriginGifWorkerUrl() {
+      if (gifState.workerBlobUrl) return gifState.workerBlobUrl;
+      const resp = await fetch('https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js');
+      if (!resp.ok) throw new Error('Failed to fetch gif.worker.js');
+      const code = await resp.text();
+      const blob = new Blob([code], { type: 'application/javascript' });
+      gifState.workerBlobUrl = URL.createObjectURL(blob);
+      return gifState.workerBlobUrl;
+    }
+
+    async function startGifCapture() {
+      if (gifState.recording) return;
+      const topBtn = document.getElementById('btn-gif-top');
+      const panelBtn = document.getElementById('btn-gif-panel');
+      const statusEl = document.getElementById('gif-status');
+
+      let workerUrl;
+      try {
+        statusEl.textContent = 'Loading GIF worker...';
+        workerUrl = await getSameOriginGifWorkerUrl();
+      } catch (err) {
+        statusEl.textContent = 'Worker load failed: ' + err.message;
+        return;
+      }
+
+      const fps = 15;
+      gifState.framesLeft = Math.round(STATE.gifDuration * fps);
+      gifState.tickCounter = 0;
+      gifState.recording = true;
+
+      topBtn.classList.add('rec-active');
+      panelBtn.classList.add('rec-active');
+      topBtn.textContent = '⏺ Recording...';
+      panelBtn.textContent = '⏺ Recording Frames...';
+      statusEl.textContent = `Capturing ${gifState.framesLeft} frames (${STATE.gifDuration.toFixed(1)}s)...`;
+
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = 512;
+      offCanvas.height = Math.max(256, Math.round(512 * (renderer.domElement.height / renderer.domElement.width)));
+      gifState.offCanvas = offCanvas;
+      gifState.offCtx = offCanvas.getContext('2d');
+
+      const encoder = new GIF({
+        workers: 2,
+        quality: 10,
+        width: offCanvas.width,
+        height: offCanvas.height,
+        workerScript: workerUrl
+      });
+
+      encoder.on('finished', blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ccet_gfb_v8_${Date.now()}.gif`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        topBtn.classList.remove('rec-active');
+        panelBtn.classList.remove('rec-active');
+        topBtn.textContent = '⏺ Rec GIF';
+        panelBtn.textContent = '⏺ Capture WebGL Loop (.GIF)';
+        statusEl.textContent = 'GIF downloaded! Ready for next loop.';
+        gifState.recording = false;
+      });
+
+      gifState.encoder = encoder;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, clock.getDelta());
+      const dt = STATE.paused ? 0 : rawDt;
+      STATE.simTime += dt;
+
+      if (!STATE.paused) {
+        for (let i = 0; i < humans.length; i++) {
+          const h = humans[i];
+          h.pos.x += Math.cos(h.dir) * STATE.walkSpeed * dt;
+          h.pos.z += Math.sin(h.dir) * STATE.walkSpeed * dt;
+          const hit = resolveCollisions(h.pos, h.radius, i);
+          if (hit || Math.random() < 0.004) {
+            h.dir += Math.PI * 0.65 + (Math.random() - 0.5) * 0.4;
+          }
+          h.mesh.position.copy(h.pos);
+
+          if (STATE.sensorMode === 'doppler') {
+            const toRoverX = rover.pos.x - h.pos.x;
+            const toRoverZ = rover.pos.z - h.pos.z;
+            const dist = Math.hypot(toRoverX, toRoverZ) || 1;
+            const vRad = (Math.cos(h.dir) * STATE.walkSpeed * toRoverX + Math.sin(h.dir) * STATE.walkSpeed * toRoverZ) / dist;
+            h.bodyMat.color.setHex(vRad > 0.15 ? 0xef4444 : 0x3b82f6);
+          } else {
+            h.bodyMat.color.setHex(0xf59e0b);
+          }
+        }
+
+        updateRoverNavigation(dt);
+      }
+
+      const r = STATE.maxRange;
+      const radius = r * Math.tan(THREE.MathUtils.degToRad(STATE.coneHalfAngleDeg));
+      coneMesh.scale.set(r, radius, radius);
+      coneMesh.position.set(0.42 + r / 2, 0.25, 0);
+
+      ambientLight.intensity = THREE.MathUtils.lerp(ambientLight.intensity, STATE.flashMode ? 0.05 : 0.65, rawDt * 5);
+      dirLight.intensity     = THREE.MathUtils.lerp(dirLight.intensity,     STATE.flashMode ? 0.04 : 0.95, rawDt * 5);
+      smokeMat.opacity       = THREE.MathUtils.lerp(smokeMat.opacity,       STATE.flashMode ? 0.42 : 0.0,  rawDt * 4);
+      plumeMesh.material.opacity       = STATE.tomography ? (0.04 + 0.012 * STATE.plumeDeltaT) : 0.0;
+
+      if (STATE.tomography && STATE.plumeDeltaT > 0 && !STATE.paused) {
+        const updraftRate = 0.25 + STATE.plumeDeltaT * 0.12;
+        const swirlRate = 0.5 + STATE.plumeDeltaT * 0.15;
+        const posAttr = smokeGeo.getAttribute('position');
+        for (let i = 0; i < smokeCount; i++) {
+          let y = posAttr.getY(i) + updraftRate * dt;
+          if (y > 3.6) y = 0.25;
+          const th = smokePhase[i] + STATE.simTime * swirlRate + y * 0.65;
+          const rad = smokeRad[i] * (0.7 + 0.35 * (y / 3.6));
+          posAttr.setXYZ(i, PLUME.x + Math.cos(th) * rad, y, PLUME.z + Math.sin(th) * rad);
+        }
+        posAttr.needsUpdate = true;
+      }
+
+      const isSliced = STATE.sliceElevation < WORLD.height - 0.05;
+      slicePlaneMesh.visible = isSliced;
+      slicePlaneMesh.position.y = STATE.sliceElevation;
+      for (const wm of wallMeshes) {
+        const effH = Math.min(wm.seg.h, STATE.sliceElevation);
+        if (effH <= 0.05) {
+          wm.mesh.visible = false;
+        } else {
+          wm.mesh.visible = true;
+          wm.mesh.scale.y = effH / wm.seg.h;
+          wm.mesh.position.y = effH / 2;
+          if (wm.seg.mat === 'concrete') {
+            wm.mesh.material.opacity = STATE.wallXrayOpacity;
+          }
+        }
+      }
+
+      relayGroup.visible = STATE.bistaticRelay;
+      if (!STATE.paused) relayBeacon.rotation.y += dt * 2.2;
+      focalMarker.visible = STATE.timeReversal;
+      focalMarker.position.set(STATE.focalX, 1.0, STATE.focalZ);
+      if (!STATE.paused) focalMarker.rotation.y += dt * 2.5;
+      focalMarker.scale.setScalar(1.0 + 0.22 * Math.sin(STATE.simTime * 7));
+
+      streamlineGroup.visible = STATE.showStreamlines && STATE.tomography;
+      for (const st of streamlines) {
+        st.line.rotation.y = STATE.simTime * 0.45 + st.phase;
+      }
+
+      if (rirWaveRadius >= 0 && !STATE.paused) {
+        rirWaveRadius += dt * 16;
+        rirRing.position.set(rover.pos.x, 0.12, rover.pos.z);
+        rirRing.scale.setScalar(rirWaveRadius);
+        rirRing.material.opacity = Math.max(0, 0.65 * (1 - rirWaveRadius / 30));
+        if (rirWaveRadius > 30) { rirWaveRadius = -1; rirRing.material.opacity = 0; }
+      }
+
+      const { c0 } = computePhysics();
+      scanTimer += dt;
+      if (scanTimer >= 0.08) {
+        scanTimer = 0;
+        stepScan(c0);
+        drawAScope();
+        drawSplHeatmap();
+      }
+
+      updateVoxels(dt);
+      updateSplatMesh(dt);
+      updateDetectionLabels(dt);
+
+      let nStatic = 0, nGlass = 0, nNlos = 0, nDyn = 0;
+      for (const s of splats) {
+        if (s.kind === 'glass') nGlass++;
+        else if (s.kind === 'nlos') nNlos++;
+        else if (s.kind === 'dyn') nDyn++;
+        else nStatic++;
+      }
+      document.getElementById('m-splats').textContent = splats.length;
+      document.getElementById('m-static').textContent = nStatic;
+      document.getElementById('m-glass').textContent = nGlass;
+      document.getElementById('m-nlos').textContent = nNlos;
+      document.getElementById('m-dyn').textContent = nDyn;
+
+      if (STATE.camMode === 'rover') {
+        const backX = rover.pos.x - Math.cos(rover.yaw) * 4.5;
+        const backZ = rover.pos.z + Math.sin(rover.yaw) * 4.5;
+        camera.position.lerp(new THREE.Vector3(backX, 2.6, backZ), rawDt * 4);
+        controls.target.lerp(new THREE.Vector3(rover.pos.x + Math.cos(rover.yaw) * 5, 1.0, rover.pos.z - Math.sin(rover.yaw) * 5), rawDt * 4);
+      } else if (STATE.camMode === 'corner') {
+        camera.position.lerp(new THREE.Vector3(6, 10, 8), rawDt * 3);
+        controls.target.lerp(new THREE.Vector3(11, 1.0, -5), rawDt * 3);
+      } else if (STATE.camMode === 'top') {
+        camera.position.lerp(new THREE.Vector3(0, 31, 0.1), rawDt * 3);
+        controls.target.lerp(new THREE.Vector3(0, 0, 0), rawDt * 3);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      if (gifState.recording && gifState.framesLeft > 0) {
+        gifState.tickCounter++;
+        if (gifState.tickCounter % 4 === 0) {
+          gifState.offCtx.drawImage(
+            renderer.domElement, 0, 0, gifState.offCanvas.width, gifState.offCanvas.height
+          );
+          gifState.encoder.addFrame(gifState.offCtx, { copy: true, delay: 67 });
+          gifState.framesLeft--;
+          if (gifState.framesLeft === 0) {
+            document.getElementById('gif-status').textContent = 'Encoding GIF palette...';
+            gifState.encoder.render();
+          }
+        }
+      }
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(floorMesh);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        const clampedX = Math.max(-14.8, Math.min(14.8, pt.x));
+        const clampedZ = Math.max(-8.8, Math.min(8.8, pt.z));
+        rover.customGoal = new THREE.Vector3(clampedX, 0.35, clampedZ);
+        if (!STATE.autoMode) {
+          document.getElementById('mode-auto').click();
+        }
+        refreshPath();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup',   e => { keys[e.code] = false; });
+
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      const k = btn.dataset.key;
+      btn.addEventListener('pointerdown', () => { keys[k] = true; });
+      btn.addEventListener('pointerup',   () => { keys[k] = false; });
+      btn.addEventListener('pointerleave',() => { keys[k] = false; });
+    });
+
+    const pauseBtn = document.getElementById('btn-pause-sim');
+    pauseBtn.onclick = () => {
+      STATE.paused = !STATE.paused;
+      pauseBtn.textContent = STATE.paused ? '▶ Resume' : '⏸ Pause';
+      pauseBtn.className = STATE.paused
+        ? 'text-[10px] mono px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition'
+        : 'text-[10px] mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition';
+    };
+
+    function setCam(mode, btnId) {
+      STATE.camMode = mode;
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('pill-active'));
+      document.getElementById(btnId).classList.add('pill-active');
+      if (mode === 'overview') {
+        camera.position.set(-19, 15, 19);
+        controls.target.set(0, 1.0, 0);
+      }
+    }
+    document.getElementById('cam-overview').onclick = () => setCam('overview', 'cam-overview');
+    document.getElementById('cam-rover').onclick    = () => setCam('rover',    'cam-rover');
+    document.getElementById('cam-corner').onclick   = () => setCam('corner',   'cam-corner');
+    document.getElementById('cam-top').onclick      = () => setCam('top',      'cam-top');
+
+    document.getElementById('btn-gif-top').onclick = startGifCapture;
+    document.getElementById('btn-gif-panel').onclick = startGifCapture;
+    document.getElementById('slider-gif-dur').oninput = e => {
+      STATE.gifDuration = parseFloat(e.target.value);
+      document.getElementById('val-gif-dur').textContent = `${STATE.gifDuration.toFixed(1)} s @ 15fps`;
+    };
+
+    document.getElementById('sel-sensor-mode').onchange = e => {
+      STATE.sensorMode = e.target.value;
+      const hudMap = {
+        cone: 'SENSOR: CONE 24°',
+        omni: 'SENSOR: 360° OMNI',
+        vector: 'SENSOR: INTENSITY VEC',
+        doppler: 'SENSOR: DOPPLER RADAR'
+      };
+      document.getElementById('m-sensor-hud').textContent = hudMap[STATE.sensorMode];
+      coneMesh.visible = (STATE.sensorMode === 'cone' || STATE.sensorMode === 'vector');
+      omniMesh.visible = (STATE.sensorMode === 'omni');
+      dopplerFanMesh.visible = (STATE.sensorMode === 'doppler');
+    };
+
+    document.getElementById('slider-voxel').oninput = e => {
+      const val = parseFloat(e.target.value);
+      document.getElementById('val-voxel').textContent = `${val.toFixed(2)} m`;
+      rebuildVoxelGrid(val);
+      refreshPlySummaryTable();
+    };
+
+    document.getElementById('slider-alpha').oninput = e => {
+      STATE.wallAlpha = parseFloat(e.target.value);
+      document.getElementById('val-alpha').textContent = STATE.wallAlpha.toFixed(2);
+    };
+
+    document.getElementById('slider-scatter').oninput = e => {
+      STATE.wallScatter = parseFloat(e.target.value);
+      document.getElementById('val-scatter').textContent = STATE.wallScatter.toFixed(2);
+    };
+
+    document.getElementById('slider-difflobes').oninput = e => {
+      STATE.diffuseLobes = parseInt(e.target.value, 10);
+      document.getElementById('val-difflobes').textContent = `${STATE.diffuseLobes}`;
+    };
+
+    document.getElementById('chk-refraction').onchange = e => {
+      STATE.thermalRefraction = e.target.checked;
+    };
+
+    document.getElementById('chk-showrays').onchange = e => {
+      STATE.showRayPaths = e.target.checked;
+      rayVisGroup.visible = STATE.showRayPaths;
+    };
+
+    const paperModal = document.getElementById('paper-modal');
+    document.getElementById('btn-open-paper').onclick = () => paperModal.classList.remove('hidden');
+    const mobilePaperBtn = document.getElementById('btn-open-paper-mobile');
+    if (mobilePaperBtn) mobilePaperBtn.onclick = () => paperModal.classList.remove('hidden');
+    const mobileDxfBtn = document.getElementById('btn-export-dxf-mobile');
+    if (mobileDxfBtn) mobileDxfBtn.onclick = () => exportDetectedDXF();
+    document.getElementById('btn-close-paper').onclick = () => paperModal.classList.add('hidden');
+    paperModal.addEventListener('click', e => {
+      if (e.target === paperModal) paperModal.classList.add('hidden');
+    });
+
+    document.getElementById('btn-download-paper-md').onclick = () => {
+      const mdText = [
+        '# Coupled Eikonal Thermal Refraction, ISO 9613-1 Attenuation, and Energy-Conserving Boundary Scattering in 3D Visuo-Acoustic SLAM (CCET-GFB v8)',
+        '',
+        '## Abstract',
+        'Prior visuo-acoustic room-scale SLAM prototypes decoupled link-budget telemetry from geometric ray tracing, relying on straight-line Euclidean ray casts with post-hoc range offsets and scalar reflection multipliers. In CCET-GFB v8, we unify step-wise Eikonal acoustic ray refraction, ISO 9613-1 atmospheric absorption, energy-conserving boundary partitioning, 3D voxel energy decay, and spatial Gaussian splat persistence with interactive sensor modes, bistatic relay time-of-flight (TOF) arrivals, and matched-filter A-scope telemetry.',
+        '',
+        '## 1. Step-Wise Eikonal Ray Refraction & Group-Delay Integration',
+        'In inhomogeneous indoor air containing localized thermal plumes, local acoustic phase speed varies spatially as $c(\\mathbf{x}) = 331.3\\sqrt{1 + T(\\mathbf{x})/273.15}$, where $T(\\mathbf{x}) = T_0 + \\Delta T_{\\text{plume}} \\exp(-\\|\\mathbf{x}-\\mathbf{x}_p\\|^2 / R_p^2)$. Each ray advances in sub-steps $\\Delta s = 0.30\\,\\text{m}$ governed by:',
+        '$$\\frac{d\\mathbf{u}}{ds} = -\\frac{1}{c(\\mathbf{x})}\\left[\\nabla c(\\mathbf{x}) - (\\nabla c(\\mathbf{x})\\cdot\\mathbf{u})\\mathbf{u}\\right], \\qquad \\tau_{\\text{TOF}} = \\int \\frac{ds}{c(\\mathbf{x}(s))}$$',
+        '',
+        '## 2. Unified Link-Budget & ISO 9613-1 Atmospheric Attenuation',
+        'Every ray step and echo arrival shares the exact same physical transmission loss model: spherical spreading combined with frequency- and relative-humidity-dependent molecular relaxation absorption $\\alpha_{\\text{air}}(f_c, \\text{RH}, T)$ in dB/m:',
+        '$$I(s + \\Delta s) = I(s) \\cdot 10^{-\\alpha_{\\text{air}}(f_c, \\text{RH}, T)\\Delta s / 10} \\cdot \\left(\\frac{s}{s + \\Delta s}\\right)^{1.15}$$',
+        '',
+        '## 3. Energy-Conserving Boundary Partitioning & Multi-Lobe Diffuse Scatter',
+        'At every wall, glass, drywall, or curtain intersection, incident acoustic intensity is strictly conserved across four physical channels:',
+        '$$\\alpha_{\\text{eff}} + \\tau_{\\text{LF}} + \\rho_{\\text{spec}} + \\rho_{\\text{diff}} = 1, \\qquad \\rho_{\\text{spec}} = (1 - \\alpha_{\\text{eff}} - \\tau_{\\text{LF}})(1 - s), \\qquad \\rho_{\\text{diff}} = (1 - \\alpha_{\\text{eff}} - \\tau_{\\text{LF}}) s$$',
+        '',
+        '## 4. Eyring-Sabine Voxel Reverberation & True TOF Bistatic A-Scope',
+        'Voxel energy persistence is governed directly by the room Eyring reverberation decay constant $\\text{RT}_{60} = 0.161 V / [-S \\ln(1 - \\bar{\\alpha})]$, linking 3D voxel energy decay directly to room volume $V$, surface area $S$, and mean absorption $\\bar{\\alpha}$. Bistatic arrivals integrate curved-ray TOF across both Transmitter-to-Scatterer and Scatterer-to-Relay paths.'
+      ].join('\n');
+      const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'CCET_GFB_v8_Coupled_Wave_Physics_Paper.md';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById('slider-flatness').oninput = e => {
+      STATE.splatFlatness = parseFloat(e.target.value);
+      const pct = Math.round(STATE.splatFlatness * 100);
+      document.getElementById('val-flatness').textContent = pct === 0 ? '0% Flat (3D)' : `${pct}% Flat (${pct === 100 ? '2D' : 'Blend'})`;
+    };
+
+    document.getElementById('slider-splat-size').oninput = e => {
+      STATE.splatSizeScale = parseFloat(e.target.value);
+      document.getElementById('val-splat-size').textContent = `${STATE.splatSizeScale.toFixed(2)}×`;
+    };
+
+    document.getElementById('slider-energy-fade').oninput = e => {
+      STATE.incidentEnergyFade = parseFloat(e.target.value);
+      const pct = Math.round(STATE.incidentEnergyFade * 100);
+      document.getElementById('val-energy-fade').textContent = `${pct}% (5.0s)`;
+    };
+
+    document.getElementById('slider-slice-z').oninput = e => {
+      STATE.sliceElevation = parseFloat(e.target.value);
+      const lbl = STATE.sliceElevation >= WORLD.height - 0.05 ? `${STATE.sliceElevation.toFixed(2)} m (Full)` : `${STATE.sliceElevation.toFixed(2)} m`;
+      document.getElementById('val-slice-z').textContent = lbl;
+    };
+
+    document.getElementById('slider-wall-xray').oninput = e => {
+      STATE.wallXrayOpacity = parseFloat(e.target.value);
+      document.getElementById('val-wall-xray').textContent = STATE.wallXrayOpacity.toFixed(2);
+    };
+
+    document.getElementById('chk-thruwall').onchange = e => {
+      STATE.thruWallLowFreq = e.target.checked;
+      rebuildThruWallOverlays();
+    };
+    document.getElementById('chk-bistatic').onchange = e => {
+      STATE.bistaticRelay = e.target.checked;
+    };
+    document.getElementById('chk-timerev').onchange = e => {
+      STATE.timeReversal = e.target.checked;
+    };
+    const syncFocalLabel = () => {
+      document.getElementById('val-focal-xz').textContent = `(${STATE.focalX.toFixed(1)}, ${STATE.focalZ.toFixed(1)})`;
+    };
+    document.getElementById('slider-focal-x').oninput = e => {
+      STATE.focalX = parseFloat(e.target.value);
+      syncFocalLabel();
+    };
+    document.getElementById('slider-focal-z').oninput = e => {
+      STATE.focalZ = parseFloat(e.target.value);
+      syncFocalLabel();
+    };
+    document.getElementById('chk-shadows').onchange = e => {
+      STATE.showShadowVoxels = e.target.checked;
+      if (!STATE.showShadowVoxels) vOccluded.fill(0);
+    };
+    document.getElementById('chk-streamlines').onchange = e => {
+      STATE.showStreamlines = e.target.checked;
+    };
+    document.getElementById('chk-spl-hud').onchange = e => {
+      STATE.showSplHud = e.target.checked;
+      drawSplHeatmap();
+    };
+    document.getElementById('chk-det-labels').onchange = e => {
+      STATE.showDetLabels = e.target.checked;
+    };
+
+    function syncLowerRightHudGuard() {
+      const manualActive = !STATE.autoMode;
+      const plyPanel = document.getElementById('ply-panel');
+      const rightDrawer = document.getElementById('right-drawer');
+      if (manualActive) {
+        plyPanel.classList.add('hidden');
+        rightDrawer.classList.remove('max-h-[calc(100vh-292px)]');
+        rightDrawer.classList.add('max-h-[calc(100vh-160px)]');
+      } else {
+        plyPanel.classList.remove('hidden');
+        rightDrawer.classList.remove('max-h-[calc(100vh-160px)]');
+        rightDrawer.classList.add('max-h-[calc(100vh-292px)]');
+      }
+    }
+
+    document.getElementById('mode-auto').onclick = () => {
+      STATE.autoMode = true;
+      document.getElementById('mode-auto').className = 'py-1.5 rounded-lg font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      document.getElementById('mode-manual').className = 'py-1.5 rounded-lg font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+      document.getElementById('dpad').classList.add('hidden');
+      syncLowerRightHudGuard();
+      refreshPath();
+    };
+    document.getElementById('mode-manual').onclick = () => {
+      STATE.autoMode = false;
+      document.getElementById('mode-manual').className = 'py-1.5 rounded-lg font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40';
+      document.getElementById('mode-auto').className = 'py-1.5 rounded-lg font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+      document.getElementById('dpad').classList.remove('hidden');
+      syncLowerRightHudGuard();
+    };
+
+    document.getElementById('btn-replan').onclick = () => refreshPath();
+    document.getElementById('btn-next-goal').onclick = () => {
+      rover.customGoal = null;
+      rover.goalIdx = (rover.goalIdx + 1) % SURVEY_GOALS.length;
+      if (!STATE.autoMode) document.getElementById('mode-auto').click();
+      refreshPath();
+    };
+    document.getElementById('btn-export-dxf').onclick = () => exportDetectedDXF();
+
+    document.getElementById('chk-planner').onchange   = e => { STATE.plannerEnabled = e.target.checked; refreshPath(); };
+    document.getElementById('chk-pathvis').onchange   = e => { STATE.showPathVis = e.target.checked; pathLine.visible = STATE.showPathVis; goalMarker.visible = STATE.showPathVis; };
+    document.getElementById('chk-avoid-dyn').onchange = e => { STATE.avoidDynamicInAStar = e.target.checked; refreshPath(); };
+    document.getElementById('slider-infl').oninput    = e => {
+      STATE.safetyInflation = parseFloat(e.target.value);
+      document.getElementById('val-infl').textContent = `${STATE.safetyInflation.toFixed(2)} m`;
+      refreshPath();
+    };
+
+    function syncFlashUI(on) {
+      STATE.flashMode = on;
+      document.getElementById('chk-flash').checked = on;
+      const topBtn = document.getElementById('btn-flash-top');
+      const badge = document.getElementById('mode-badge');
+      const dot = document.getElementById('status-dot');
+      const ping = document.getElementById('status-ping');
+      if (on) {
+        topBtn.classList.add('flash-active');
+        badge.textContent = 'ACOUSTIC FLASH';
+        badge.className = 'text-[10px] mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400';
+        ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75';
+      } else {
+        topBtn.classList.remove('flash-active');
+        badge.textContent = 'RGB+ACOUSTIC';
+        badge.className = 'text-[10px] mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+        ping.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+      }
+    }
+    document.getElementById('chk-flash').onchange = e => syncFlashUI(e.target.checked);
+    document.getElementById('btn-flash-top').onclick = () => syncFlashUI(!STATE.flashMode);
+    document.getElementById('btn-rir-probe').onclick = () => { rirWaveRadius = 0.5; };
+
+    document.getElementById('chk-nlos').onchange     = e => { STATE.nlos = e.target.checked; };
+    document.getElementById('chk-material').onchange = e => { STATE.materialId = e.target.checked; };
+    document.getElementById('chk-doppler').onchange  = e => { STATE.dopplerFilter = e.target.checked; };
+    document.getElementById('chk-tomo').onchange     = e => { STATE.tomography = e.target.checked; rebuildGFBVectorGeometry(); };
+    document.getElementById('chk-motion').onchange   = e => { STATE.motionComp = e.target.checked; };
+    document.getElementById('chk-gfb').onchange      = e => { STATE.gfbContours = e.target.checked; rebuildGFBVectorGeometry(); };
+
+    document.getElementById('slider-freq').oninput = e => {
+      STATE.freqKhz = parseFloat(e.target.value);
+      document.getElementById('val-freq').textContent = `${STATE.freqKhz.toFixed(1)} kHz`;
+    };
+    document.getElementById('slider-bw').oninput = e => {
+      STATE.bwKhz = parseFloat(e.target.value);
+      document.getElementById('val-bw').textContent = `${STATE.bwKhz.toFixed(1)} kHz`;
+    };
+    document.getElementById('slider-range').oninput = e => {
+      STATE.maxRange = parseFloat(e.target.value);
+      const beamDeg = (STATE.coneHalfAngleDeg * 2).toFixed(0);
+      document.getElementById('val-range').textContent = `${beamDeg}° / ${STATE.maxRange.toFixed(1)} m`;
+    };
+    document.getElementById('slider-plume').oninput = e => {
+      STATE.plumeDeltaT = parseFloat(e.target.value);
+      document.getElementById('val-plume').textContent = `+${STATE.plumeDeltaT.toFixed(1)} °C`;
+      rebuildGFBVectorGeometry();
+    };
+    document.getElementById('slider-rh').oninput = e => {
+      STATE.rhPct = parseInt(e.target.value, 10);
+      document.getElementById('val-rh').textContent = `${STATE.rhPct}%`;
+    };
+    document.getElementById('slider-cint').oninput = e => {
+      STATE.contourInterval = parseFloat(e.target.value);
+      document.getElementById('val-cint').textContent = `${STATE.contourInterval.toFixed(2)} m`;
+      rebuildGFBVectorGeometry();
+    };
+    document.getElementById('slider-humans').oninput = e => {
+      STATE.humanCount = parseInt(e.target.value, 10);
+      document.getElementById('val-humans').textContent = STATE.humanCount;
+      rebuildHumans(STATE.humanCount);
+      refreshPath();
+    };
+    document.getElementById('slider-speed').oninput = e => {
+      STATE.walkSpeed = parseFloat(e.target.value);
+      document.getElementById('val-speed').textContent = `${STATE.walkSpeed.toFixed(1)} m/s`;
+    };
+
+    document.getElementById('btn-clear').onclick = () => {
+      splats.length = 0;
+      splatCells.clear();
+      discoveredSegments.clear();
+      vEnergy.fill(0);
+      vOccluded.fill(0);
+      rebuildGFBVectorGeometry();
+    };
+    document.getElementById('btn-voxels').onclick = e => {
+      STATE.showVoxels = !STATE.showVoxels;
+      e.target.textContent = STATE.showVoxels ? 'Voxels: ON' : 'Voxels: OFF';
+    };
+
+    document.getElementById('toggle-panel-btn').onclick = e => {
+      const body = document.getElementById('panel-body');
+      const hidden = body.classList.toggle('hidden');
+      e.target.textContent = hidden ? 'Show' : 'Hide';
+    };
+
+    document.getElementById('slider-ply-hres').oninput = e => {
+      STATE.plyHorizResDeg = parseFloat(e.target.value);
+      document.getElementById('val-ply-hres').textContent = `${STATE.plyHorizResDeg.toFixed(1)}°`;
+      refreshPlySummaryTable();
+    };
+    document.getElementById('slider-ply-vres').oninput = e => {
+      STATE.plyVertResDeg = parseFloat(e.target.value);
+      document.getElementById('val-ply-vres').textContent = `${STATE.plyVertResDeg.toFixed(1)}°`;
+      refreshPlySummaryTable();
+    };
+    document.getElementById('slider-ply-igain').oninput = e => {
+      STATE.plyIntensityGain = parseFloat(e.target.value);
+      document.getElementById('val-ply-igain').textContent = `${STATE.plyIntensityGain.toFixed(2)}×`;
+      refreshPlySummaryTable();
+    };
+    document.getElementById('btn-export-ply').onclick = () => exportPointCloudPLY();
+
+    const errBanner = document.createElement('div');
+    errBanner.id = 'runtime-err-banner';
+    errBanner.style.cssText = 'position:fixed;bottom:56px;left:12px;z-index:50;max-width:460px;display:none;background:rgba(127,29,29,0.92);color:#fecaca;border:1px solid #f87171;padding:10px 12px;border-radius:10px;font-family:monospace;font-size:11px;';
+    document.body.appendChild(errBanner);
+
+    window.addEventListener('error', (ev) => {
+      errBanner.style.display = 'block';
+      errBanner.textContent = 'Runtime error: ' + (ev.message || 'Unknown error');
+    });
+
+    try {
+      refreshPath();
+      rebuildGFBVectorGeometry();
+      animate();
+    } catch (err) {
+      errBanner.style.display = 'block';
+      errBanner.textContent = 'Init error: ' + (err && err.message ? err.message : String(err));
+    }
+  </script>
+</body>
+</html>
